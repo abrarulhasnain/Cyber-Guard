@@ -43,11 +43,11 @@ private:
     }
 
     // Right rotation around y. Returns the new top node. Time: O(1)
-    //       y              x
-    //      / \            / \
-    //     x   C   --->   A   y
-    //    / \                / \
-    //   A   B              B   C
+    /*       y              x
+          / \            / \
+         x   C   --->   A   y
+        / \                / \
+       A   B              B   C */
     Node* rotateRight(Node* y) {
         Node* x = y->left;
         Node* B = x->right;
