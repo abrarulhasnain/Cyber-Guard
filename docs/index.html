@@ -642,6 +642,29 @@ html { --ease-power1-inout: linear(0, 0.0019 3.1%, 0.0077 6.2%, 0.0173 9.3%, 0.0
 }
 }
 </style>
+<style data-8b-part="polish">
+/* image reveal: blur-fade so photos never pop in raw */
+html.js-reveal img:not(.is-ready) { opacity: 0; filter: blur(16px); transform: scale(1.015); }
+html.js-reveal img { transition: opacity .8s ease, filter .8s ease, transform .8s ease; }
+@media (prefers-reduced-motion: reduce) {
+  html.js-reveal img:not(.is-ready) { opacity: 1; filter: none; transform: none; }
+  html.js-reveal img { transition: none; }
+}
+
+/* data-8b-part="polish": lead-centred team arrangement (team request):
+   Muhammad Ahmad Qasim prominent at centre, the others arranged around him.
+   Grid placement only - DOM order untouched, so the template's crew-deal
+   scroll animation (offsets scale with --crew-p, zero at rest) is preserved. */
+@media (min-width: 861px) {
+  #crew .crew__grid { grid-template-columns: 1fr 1.32fr 1fr; align-items: start; }
+  #crew .crew__card:nth-child(1) { grid-column: 2; grid-row: 1 / span 2; }
+  #crew .crew__card:nth-child(2) { grid-column: 1; grid-row: 1 / span 2; }
+  #crew .crew__card:nth-child(3) { grid-column: 3; grid-row: 1; }
+  #crew .crew__card:nth-child(4) { grid-column: 3; grid-row: 2; }
+  #crew .crew__card:nth-child(1) .crew__photo { aspect-ratio: 3 / 4; }
+  #crew .crew__card:nth-child(2) .crew__photo { aspect-ratio: 3 / 4; }
+}
+</style>
 </head>
 <body class="m-text">
 <!-- navigation: top bar: wordmark, two groups of section links; phone menu overlay with email and phone -->
@@ -685,20 +708,20 @@ html { --ease-power1-inout: linear(0, 0.0019 3.1%, 0.0077 6.2%, 0.0173 9.3%, 0.0
 <section class="hero" id="hero" data-8b-section="hero">
   <h1 class="hero__title">
     <span class="u-hidden">CyberGuard — network defense console and incident response</span>
-    <span class="m-mark" aria-hidden="true" style="--len:10"><span class="m-mark__glyph" style="--hero-i:0"><span class="m-mark__ink" data-glyph="C">C</span></span><span class="m-mark__glyph" style="--hero-i:1"><span class="m-mark__ink" data-glyph="Y">Y</span></span><span class="m-mark__glyph" style="--hero-i:2"><span class="m-mark__ink" data-glyph="B">B</span></span><span class="m-mark__glyph" style="--hero-i:3"><span class="m-mark__ink" data-glyph="E">E</span></span><span class="m-mark__glyph" style="--hero-i:4"><span class="m-mark__ink" data-glyph="R">R</span></span><span class="m-mark__glyph" style="--hero-i:5"><span class="m-mark__ink" data-glyph="G">G</span></span><span class="m-mark__glyph" style="--hero-i:6"><span class="m-mark__ink" data-glyph="U">U</span></span><span class="m-mark__glyph" style="--hero-i:7"><span class="m-mark__ink" data-glyph="A">A</span></span><span class="m-mark__glyph" style="--hero-i:8"><span class="m-mark__ink" data-glyph="R">R</span></span><span class="m-mark__glyph" style="--hero-i:9"><span class="m-mark__ink" data-glyph="D">D</span></span></span><span class="m-mark__glyph" style="--hero-i:1"><span class="m-mark__ink" data-glyph="I">I</span></span><span class="m-mark__glyph" style="--hero-i:2"><span class="m-mark__ink" data-glyph="L">L</span></span><span class="m-mark__glyph" style="--hero-i:3"><span class="m-mark__ink" data-glyph="L">L</span></span><span class="m-mark__glyph" style="--hero-i:4"><span class="m-mark__ink" data-glyph="A">A</span></span><span class="m-mark__glyph" style="--hero-i:5"><span class="m-mark__ink" data-glyph="G">G</span></span><span class="m-mark__glyph" style="--hero-i:6"><span class="m-mark__ink" data-glyph="E">E</span></span></span>
+    <span class="m-mark" aria-hidden="true" style="--len:10"><span class="m-mark__glyph" style="--hero-i:0"><span class="m-mark__ink" data-glyph="C">C</span></span><span class="m-mark__glyph" style="--hero-i:1"><span class="m-mark__ink" data-glyph="Y">Y</span></span><span class="m-mark__glyph" style="--hero-i:2"><span class="m-mark__ink" data-glyph="B">B</span></span><span class="m-mark__glyph" style="--hero-i:3"><span class="m-mark__ink" data-glyph="E">E</span></span><span class="m-mark__glyph" style="--hero-i:4"><span class="m-mark__ink" data-glyph="R">R</span></span><span class="m-mark__glyph" style="--hero-i:5"><span class="m-mark__ink" data-glyph="G">G</span></span><span class="m-mark__glyph" style="--hero-i:6"><span class="m-mark__ink" data-glyph="U">U</span></span><span class="m-mark__glyph" style="--hero-i:7"><span class="m-mark__ink" data-glyph="A">A</span></span><span class="m-mark__glyph" style="--hero-i:8"><span class="m-mark__ink" data-glyph="R">R</span></span><span class="m-mark__glyph" style="--hero-i:9"><span class="m-mark__ink" data-glyph="D">D</span></span></span>
   </h1>
   <div class="hero__info">
-    <p class="m-text-3">Network defense console + incident response</p>
+    <p class="m-text-3">Defense console + incident response</p>
     <p class="hero__tagline m-text-3">The part of the network that stays defended.</p>
     <a class="hero__go m-link m-text-3" href="#works">See the modules</a>
   </div>
   <figure class="hero__media">
     <div class="hero__media-in"><div class="hero__push">
       <div class="hero__drift">
-        <img src="assets/img/qasim-hero.jpg" width="1360" height="922" alt="Black and white portrait of Muhammad Ahmad Qasim, team lead" fetchpriority="high">
+        <img src="https://images.unsplash.com/photo-1741699961109-6187043704dd?auto=format&amp;fit=crop&amp;w=2000&amp;q=80" width="2000" height="1333" alt="Streaks of blue and orange light trails crossing the night" fetchpriority="high">
       </div>
     </div></div>
-    <figcaption class="hero__caption m-text-3">Muhammad Ahmad Qasim — team lead, console &amp; main loop</figcaption>
+    <figcaption class="hero__caption m-text-3">CyberGuard — the network, in motion</figcaption>
   </figure>
 </section>
 
@@ -736,42 +759,42 @@ html { --ease-power1-inout: linear(0, 0.0019 3.1%, 0.0077 6.2%, 0.0173 9.3%, 0.0
   </div>
   <ul class="works__grid" data-8b-items data-8b-fixed="8">
     <li class="works__card" data-tags="campaign">
-      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w1-rules.jpg" width="800" height="1000" alt="Black and white macro photograph of a circuit board with fine copper traces" loading="lazy"></div></div>
+      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w1-rules.jpg" width="800" height="1000" alt="Operator at a desk surrounded by monitors showing colourful network maps" loading="lazy"></div></div>
       <p class="m-text-3">Detect</p>
       <h3 class="m-text-5">Rules engine — four detectors</h3>
     </li>
     <li class="works__card" data-tags="campaign social">
-      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w2-queue.jpg" width="800" height="1000" alt="Black and white close-up of glowing server indicator lights in the dark" loading="lazy"></div></div>
+      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w2-queue.jpg" width="800" height="1000" alt="A lone figure before a wall of glowing displays in a dark room" loading="lazy"></div></div>
       <p class="m-text-3">Detect, analyze</p>
       <h3 class="m-text-5">Threat queue — top of the min-heap</h3>
     </li>
     <li class="works__card" data-tags="factory">
-      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w3-capture.jpg" width="800" height="1000" alt="Black and white photograph of a server room corridor receding into darkness" loading="lazy"></div></div>
+      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w3-capture.jpg" width="800" height="1000" alt="A curtain of falling light with a lone figure at its base" loading="lazy"></div></div>
       <p class="m-text-3">Data</p>
       <h3 class="m-text-5">Capture pipeline — logs to alerts</h3>
     </li>
     <li class="works__card" data-tags="film">
-      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w4-quarantine.jpg" width="960" height="624" alt="Black and white photograph of a heavy steel vault door with light escaping" loading="lazy"></div></div>
+      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w4-quarantine.jpg" width="960" height="624" alt="A tree with glowing circuit-board roots sealed in a glass case" loading="lazy"></div></div>
       <p class="m-text-3">Respond</p>
       <h3 class="m-text-5">Quarantine — isolate and undo</h3>
     </li>
     <li class="works__card" data-tags="activation">
-      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w5-console.jpg" width="800" height="1000" alt="Black and white photograph of glowing monitors on a desk in a dark room" loading="lazy"></div></div>
+      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w5-console.jpg" width="800" height="1000" alt="Operations centre video wall and desks under strip lights" loading="lazy"></div></div>
       <p class="m-text-3">Console</p>
       <h3 class="m-text-5">Live console — topology at a glance</h3>
     </li>
     <li class="works__card" data-tags="factory">
-      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w6-blast.jpg" width="800" height="1000" alt="Black and white photograph of a glass network sculpture of connected spheres" loading="lazy"></div></div>
+      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w6-blast.jpg" width="800" height="1000" alt="Black-and-white data landscape of dotted waves with telemetry" loading="lazy"></div></div>
       <p class="m-text-3">Data</p>
       <h3 class="m-text-5">Indexed trees — AVL, BST, heap</h3>
     </li>
     <li class="works__card" data-tags="film campaign">
-      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w7-report.jpg" width="800" height="1000" alt="Black and white photograph of printed pages fanned on a dark desk" loading="lazy"></div></div>
+      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w7-report.jpg" width="800" height="1000" alt="A human profile dissolving into streams of coloured code" loading="lazy"></div></div>
       <p class="m-text-3">Respond, detect</p>
       <h3 class="m-text-5">Incident report — one page, every alert</h3>
     </li>
     <li class="works__card" data-tags="social activation">
-      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w8-path.jpg" width="800" height="1000" alt="Black and white photograph of fiber optic cables glowing in darkness" loading="lazy"></div></div>
+      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w8-path.jpg" width="800" height="1000" alt="A wireframe flow funnel drawn in white particles on black" loading="lazy"></div></div>
       <p class="m-text-3">Analyze, console</p>
       <h3 class="m-text-5">Graph analysis — BFS, Dijkstra, DFS</h3>
     </li>
@@ -782,10 +805,10 @@ html { --ease-power1-inout: linear(0, 0.0019 3.1%, 0.0077 6.2%, 0.0173 9.3%, 0.0
 <!-- feature: one featured project on a full-screen stage: tags, giant title, client line, credits, button (demo: The Console) (animation: scene:feature) -->
 <section class="feature" id="feature" data-8b-section="feature">
   <div class="feature__stage">
-    <div class="feature__frame"><img class="feature__img" src="assets/img/qasim-feature.jpg" width="1360" height="907" alt="Black and white portrait of Muhammad Ahmad Qasim, mirrored in profile" loading="lazy"></div>
+    <div class="feature__frame"><img class="feature__img" src="https://images.pexels.com/photos/38442310/pexels-photo-38442310.jpeg?auto=compress&amp;cs=tinysrgb&amp;w=2000" width="2000" height="1333" alt="White and red light trails racing down a highway at night" loading="lazy"></div>
     <div class="feature__copy">
       <p class="feature__tags m-text-3">Console · Detection · Response</p>
-      <div class="feature__titlebox"><h2 class="feature__title m-text-4" style="--len:11">The Console</h2></div>
+      <div class="feature__titlebox"><h2 class="feature__title m-text-4" style="--len:13">The Console</h2></div>
       <p class="feature__client m-text-5">CyberGuard — a real-time defense console told in one live capture</p>
       <ul class="feature__credits m-text-3" data-8b-items>
         <li>Detection, analysis and response in one process</li>
@@ -827,7 +850,7 @@ html { --ease-power1-inout: linear(0, 0.0019 3.1%, 0.0077 6.2%, 0.0173 9.3%, 0.0
     <p class="m-text-6" data-8b-motion="rise">From the first log line to the final report, every layer runs in one process — so nothing is lost between the alert and the response.</p>
   </div>
   <div class="expertise__body">
-    <figure class="expertise__portrait"><div class="expertise__portrait-in"><img src="assets/img/qasim-profile.jpg" width="850" height="1133" alt="Black and white profile portrait of Muhammad Ahmad Qasim" loading="lazy"></div></figure>
+    <figure class="expertise__portrait"><div class="expertise__portrait-in"><img src="assets/img/expertise.jpg" width="850" height="1133" alt="Cherry blossom branches reaching toward the sun" loading="lazy"></div></figure>
     <ol class="expertise__rows" data-8b-items>
       <li class="expertise__row">
         <h3 class="m-text-5">Detection engine</h3>
@@ -928,18 +951,18 @@ html { --ease-power1-inout: linear(0, 0.0019 3.1%, 0.0077 6.2%, 0.0173 9.3%, 0.0
       <p class="m-text-7">Team lead · Console &amp; main loop</p>
     </li>
     <li class="crew__card">
-      <figure class="crew__photo"><img src="assets/img/crew-2.jpg" width="800" height="1000" alt="Black and white silhouette placeholder portrait" loading="lazy"></figure>
-      <h3 class="m-text-5">Abrarul Hasnain</h3>
+      <figure class="crew__photo"><img src="assets/img/crew-2.jpg" width="800" height="1000" alt="Black and white portrait of Abrar ul Hasnain" loading="lazy"></figure>
+      <h3 class="m-text-5">Abrar ul Hasnain</h3>
       <p class="m-text-7">Response &amp; graph algorithms</p>
     </li>
     <li class="crew__card">
-      <figure class="crew__photo"><img src="assets/img/crew-1.jpg" width="800" height="1000" alt="Black and white silhouette placeholder portrait" loading="lazy"></figure>
-      <h3 class="m-text-5">Manahil</h3>
+      <figure class="crew__photo"><img src="assets/img/crew-1.jpg" width="800" height="1000" alt="Black and white portrait of Manahil Waheed" loading="lazy"></figure>
+      <h3 class="m-text-5">Manahil Waheed</h3>
       <p class="m-text-7">Detection engine &amp; rules</p>
     </li>
     <li class="crew__card">
-      <figure class="crew__photo"><img src="assets/img/crew-3.jpg" width="800" height="1000" alt="Black and white silhouette placeholder portrait" loading="lazy"></figure>
-      <h3 class="m-text-5">Faryal</h3>
+      <figure class="crew__photo"><img src="assets/img/crew-3.jpg" width="800" height="1000" alt="Black and white portrait of Faryal Nawaz" loading="lazy"></figure>
+      <h3 class="m-text-5">Faryal Nawaz</h3>
       <p class="m-text-7">Data pipeline &amp; loaders</p>
     </li>
   </ul>
@@ -959,13 +982,13 @@ html { --ease-power1-inout: linear(0, 0.0019 3.1%, 0.0077 6.2%, 0.0173 9.3%, 0.0
     </div>
     <div class="contact__desk" data-8b-motion="rule">
       <h3 class="m-text-3">Algorithms</h3>
-      <p>Abrarul Hasnain — BFS, Dijkstra, DFS, quarantine and undo</p>
+      <p>Abrar ul Hasnain — BFS, Dijkstra, DFS, quarantine and undo</p>
       <a class="m-link" href="https://github.com/raoqasim404/Cyber-Guard/blob/main/src/analysis/analysis.cpp">src/analysis</a>
       <a class="m-link" href="https://github.com/raoqasim404/Cyber-Guard/blob/main/src/ds/graph.h">src/ds/graph.h</a>
     </div>
     <div class="contact__desk" data-8b-motion="rule">
       <h3 class="m-text-3">Detection &amp; data</h3>
-      <p>Manahil — rules engine · Faryal — data pipeline</p>
+      <p>Manahil Waheed — rules engine · Faryal Nawaz — data pipeline</p>
       <a class="m-link" href="https://github.com/raoqasim404/Cyber-Guard/blob/main/src/detection/detector.cpp">src/detection</a>
       <a class="m-link" href="https://github.com/raoqasim404/Cyber-Guard/blob/main/src/io/log_loader.cpp">src/io</a>
     </div>
@@ -1215,6 +1238,21 @@ if (open) open.hidePopover();
 
 if (live) document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(settled))); else settled();
 });
+})();
+</script>
+<script data-8b-part="polish">
+(() => {
+  const root = document.documentElement;
+  root.classList.add('js-reveal');
+  const reveal = img => img.classList.add('is-ready');
+  const scan = () => document.querySelectorAll('img:not(.is-ready)').forEach(img => {
+    if (img.complete && img.naturalWidth > 0) reveal(img);
+    else img.addEventListener('load', () => reveal(img), { once: true });
+    img.addEventListener('error', () => reveal(img), { once: true });
+  });
+  scan();
+  new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+  addEventListener('load', scan);
 })();
 </script>
 </body>
