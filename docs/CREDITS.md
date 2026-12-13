@@ -10,15 +10,14 @@ were replaced for the CyberGuard project. The footer "Design: 8B" credit is reta
 
 ## Photography
 
-All photography in this build is original to the project:
-
 | Image | Origin |
 |---|---|
-| `assets/img/qasim-hero.jpg`, `qasim-portrait.jpg`, `qasim-profile.jpg`, `qasim-feature.jpg` | Team photograph of Muhammad Ahmad Qasim (provided by the team), processed to black and white with varied crops |
-| `assets/img/crew-1.jpg`, `crew-2.jpg`, `crew-3.jpg` | Temporary silhouette placeholders — replaced with real team photographs when provided |
-| `assets/img/w*.jpg`, `m*.jpg`, `studio.jpg` | Original black-and-white photography generated for this project |
+| `assets/img/hero.jpg`, `feature-console.jpg`, `studio.jpg`, `w1–w8`, `m1–m4`, `expertise.jpg` | Free stock photography from **StockCake** (free for commercial and personal use), found via image search; cropped and sharpened for each slot |
+| `assets/img/qasim-portrait.jpg` | Team photograph of Muhammad Ahmad Qasim (provided by the team), processed to black and white |
+| `assets/img/crew-1.jpg`, `crew-2.jpg`, `crew-3.jpg` | Temporary black-and-white portfolio portraits from **Pexels** (free license) — replaced with real team photographs when provided |
 
-The template's original Unsplash photographs are **not** used in this build.
+The template's original Unsplash photographs are **not** used in this build. Team portraits are black and white
+("portfolio" treatment); all other imagery is full colour.
 
 ## Fonts
 
