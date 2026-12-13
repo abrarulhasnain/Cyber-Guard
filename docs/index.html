@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CyberGuard — Network Defense Console</title>
+<meta name="description" content="CyberGuard — a network defense console built from scratch in C++ with an SFML 3.0 GUI. Detection, analysis, containment. By Team CyberGuard.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 L28 6 V16 C28 24 16 30 16 30 C16 30 4 24 4 16 V6 Z' fill='%2305090D' stroke='%2355D6C2' stroke-width='2'/%3E%3Ccircle cx='16' cy='15' r='4' fill='%2355D6C2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<!-- ============================== LOADER ============================== -->
+<div class="loader" id="loader">
+  <div class="loader-inner">
+    <div class="loader-brand mono">CYBERGUARD — NETWORK DEFENSE CONSOLE</div>
+    <div class="loader-count display"><span id="loaderNum">00</span><span class="loader-pct">%</span></div>
+    <div class="loader-bar"><div class="loader-bar-fill" id="loaderBar"></div></div>
+  </div>
+</div>
+
+<!-- ============================== NAV ============================== -->
+<header class="nav" id="nav">
+  <a class="nav-brand" href="#top">
+    <svg class="nav-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 L28 6 V16 C28 24 16 30 16 30 C16 30 4 24 4 16 V6 Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="15" r="4" fill="currentColor"/></svg>
+    <span>CYBERGUARD</span>
+  </a>
+  <nav class="nav-links mono">
+    <a href="#about">THE PROJECT</a>
+    <a href="#team">THE TEAM</a>
+    <a href="#source" class="nav-cta">GITHUB&nbsp;↗</a>
+  </nav>
+</header>
+
+<main id="top">
+
+<!-- ============================== TICKERS ============================== -->
+<div class="ticker ticker-a" aria-hidden="true">
+  <div class="ticker-track">
+    <span class="ticker-item">DETECTION</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">ANALYSIS</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">RESPONSE</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">REPORTING</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">CONSOLE</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">TESTING</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">DETECTION</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">ANALYSIS</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">RESPONSE</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">REPORTING</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">CONSOLE</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">TESTING</span><span class="ticker-star">✦</span>
+  </div>
+</div>
+<div class="ticker ticker-b" aria-hidden="true">
+  <div class="ticker-track ticker-track-rev">
+    <span class="ticker-item">C++17</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">SFML 3.0</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">HAND-WRITTEN DS</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">REAL-TIME</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">CINEMATIC</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">PRECISE</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">C++17</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">SFML 3.0</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">HAND-WRITTEN DS</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">REAL-TIME</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">CINEMATIC</span><span class="ticker-star">✦</span>
+    <span class="ticker-item">PRECISE</span><span class="ticker-star">✦</span>
+  </div>
+</div>
+
+<!-- ============================== 01 MANIFESTO ============================== -->
+<section class="hero" id="manifesto">
+  <canvas id="netCanvas" aria-hidden="true"></canvas>
+  <div class="hero-veil" aria-hidden="true"></div>
+  <div class="section-head">
+    <span class="mono">01 — MANIFESTO</span>
+    <span class="mono">(01/08)</span>
+  </div>
+  <h1 class="display hero-title" data-split>
+    WE DON’T JUST WATCH THE NETWORK. WE <i>defend</i> IT. EVERY LOG IS A FRAME, EVERY ALERT A CUT, EVERY QUARANTINE A DECISION. WE WORK WHERE DETECTION, ANALYSIS AND REAL-TIME MOTION MEET — BUILDING A CONSOLE YOU <i>feel</i> BEFORE YOU UNDERSTAND IT.
+  </h1>
+  <div class="hero-foot">
+    <div class="mono hero-sig" data-reveal>— TEAM CYBERGUARD, WAH CANTT, 2026</div>
+    <div class="mono hero-tag" data-reveal data-delay="120">DETECT × ANALYZE × CONTAIN</div>
+  </div>
+</section>
+
+<!-- ============================== 02 ABOUT ============================== -->
+<section class="section" id="about">
+  <div class="section-head">
+    <span class="mono">02 — ABOUT</span>
+    <span class="mono">(02/08)</span>
+  </div>
+  <div class="about-grid">
+    <figure class="fig" data-reveal>
+      <div class="fig-frame">
+        <svg viewBox="0 0 480 470" class="topo-svg" aria-label="CyberGuard network topology diagram">
+          <!-- links -->
+          <g stroke="#2E4753" stroke-width="2">
+            <line x1="240" y1="60"  x2="240" y2="140"/>
+            <line x1="240" y1="140" x2="240" y2="225"/>
+            <line x1="240" y1="225" x2="120" y2="315"/>
+            <line x1="240" y1="225" x2="240" y2="315"/>
+            <line x1="240" y1="225" x2="360" y2="315"/>
+            <line x1="120" y1="315" x2="240" y2="400"/>
+            <line x1="360" y1="315" x2="360" y2="400"/>
+          </g>
+          <!-- path highlight 3-4 style -->
+          <g stroke="#E8C46A" stroke-width="2.5" stroke-dasharray="7 7" opacity="0.9">
+            <line x1="120" y1="315" x2="240" y2="400"/>
+          </g>
+          <!-- nodes -->
+          <g class="topo-node">
+            <circle cx="240" cy="60"  r="20" /><text x="240" y="66">0</text>
+            <circle cx="240" cy="140" r="20" /><text x="240" y="146">1</text>
+            <circle cx="240" cy="225" r="20" /><text x="240" y="231">2</text>
+            <circle cx="120" cy="315" r="20" /><text x="120" y="321">3</text>
+            <circle cx="240" cy="315" r="20" /><text x="240" y="321">5</text>
+            <circle cx="360" cy="315" r="20" /><text x="360" y="321">6</text>
+            <circle cx="360" cy="400" r="20" /><text x="360" y="406">7</text>
+          </g>
+          <!-- critical node 4 -->
+          <circle cx="240" cy="400" r="20" class="topo-crit"/><text x="240" y="406" class="topo-crit-t">4</text>
+          <g fill="#E8C46A"><path d="M240 360 l7 7 -7 7 -7 -7 z"/></g>
+          <!-- labels -->
+          <g class="topo-label">
+            <text x="240" y="26">INTERNET</text>
+            <text x="240" y="176">FIREWALL</text>
+            <text x="240" y="261">ROUTER</text>
+            <text x="120" y="351">WEBSERVER</text>
+            <text x="240" y="351">PC-A</text>
+            <text x="360" y="351">PC-B</text>
+            <text x="360" y="436">PC-C</text>
+            <text x="240" y="436">DBSERVER</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption class="mono">FIG. 01 — NETWORK TOPOLOGY, DATA/NETWORK.TXT</figcaption>
+    </figure>
+    <div class="about-copy">
+      <h2 class="display h-lg" data-split>BEHIND THE <i>code</i></h2>
+      <p data-reveal>CyberGuard is a network defense console written from scratch in C++ —
+      no STL containers, no frameworks, no shortcuts. Four members built every structure,
+      every rule and every pixel by hand. It replays a real traffic capture over a company
+      network, detects hostile behaviour in real time, computes the blast radius and the
+      cheapest path to the critical asset, and lets an operator quarantine threats with full undo.</p>
+      <p data-reveal data-delay="100">The engine is pure computer science — AVL trees, min-heaps,
+      BFS, Dijkstra, DFS. The console is pure craft — SFML 3.0, hand-built gradients,
+      one monospace typeface, zero textures. One shared header kept four people building
+      in parallel without a single merge conflict.</p>
+      <ul class="skill-list">
+        <li data-reveal><span class="skill-name">HAND-WRITTEN DATA STRUCTURES</span><span class="mono skill-val">7 TYPES</span></li>
+        <li data-reveal data-delay="80"><span class="skill-name">REAL-TIME DETECTION</span><span class="mono skill-val">4 RULES</span></li>
+        <li data-reveal data-delay="160"><span class="skill-name">ATTACK ANALYSIS</span><span class="mono skill-val">3 ALGORITHMS</span></li>
+        <li data-reveal data-delay="240"><span class="skill-name">CONSOLE GUI</span><span class="mono skill-val">SFML 3.0</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="stats-row">
+    <div class="stat" data-reveal><div class="display stat-num"><span data-count="218">0</span></div><div class="mono stat-cap">LOG ENTRIES</div></div>
+    <div class="stat" data-reveal data-delay="80"><div class="display stat-num"><span data-count="7">0</span></div><div class="mono stat-cap">ALERTS RAISED</div></div>
+    <div class="stat" data-reveal data-delay="160"><div class="display stat-num"><span data-count="4">0</span></div><div class="mono stat-cap">MODULES</div></div>
+    <div class="stat" data-reveal data-delay="240"><div class="display stat-num">0</div><div class="mono stat-cap">STL CONTAINERS</div></div>
+  </div>
+</section>
+
+<!-- ============================== 03 SELECTED MODULES ============================== -->
+<section class="section" id="modules">
+  <div class="section-head">
+    <span class="mono">03 — SELECTED WORKS</span>
+    <span class="mono">(03/08)</span>
+  </div>
+  <div class="works-head">
+    <h2 class="display h-lg" data-split>SELECTED <i>modules</i> (04)</h2>
+    <span class="mono" data-reveal>2025 — 2026</span>
+  </div>
+  <div class="works-grid">
+
+    <a class="work-card" href="#source" data-reveal>
+      <div class="work-art">
+        <svg viewBox="0 0 400 400" aria-hidden="true">
+          <rect width="400" height="400" fill="#0B141B"/>
+          <g stroke="#2E4753" stroke-width="2" fill="none">
+            <path d="M200 90 L120 170 M200 90 L280 170 M120 170 L80 260 M120 170 L160 260 M280 170 L240 260 M280 170 L320 260"/>
+          </g>
+          <g fill="#12222B" stroke="#55D6C2" stroke-width="2">
+            <circle cx="200" cy="90" r="22"/><circle cx="120" cy="170" r="18"/><circle cx="280" cy="170" r="18"/>
+            <circle cx="80" cy="260" r="14"/><circle cx="160" cy="260" r="14"/><circle cx="240" cy="260" r="14"/><circle cx="320" cy="260" r="14"/>
+          </g>
+          <g fill="#55D6C2" opacity="0.25">
+            <rect x="70" y="310" width="260" height="8"/><rect x="70" y="330" width="180" height="8"/><rect x="70" y="350" width="220" height="8"/>
+          </g>
+        </svg>
+        <span class="work-arrow" aria-hidden="true">→</span>
+      </div>
+      <div class="work-meta mono"><span>01 — CORE STRUCTURES</span><span>2026</span></div>
+      <h3 class="display work-title">QUEUE, STACK &amp; HEAP</h3>
+      <div class="work-sub mono">MANAHIL · M1</div>
+    </a>
+
+    <a class="work-card" href="#source" data-reveal data-delay="100">
+      <div class="work-art">
+        <svg viewBox="0 0 400 400" aria-hidden="true">
+          <rect width="400" height="400" fill="#0B141B"/>
+          <g stroke="#55D6C2" stroke-width="2" fill="none" opacity="0.7">
+            <path d="M40 200 H360"/><path d="M40 240 H360" opacity="0.5"/><path d="M40 160 H360" opacity="0.5"/>
+          </g>
+          <polyline points="40,200 90,200 110,120 130,280 150,200 210,200 230,150 250,260 270,200 360,200"
+                    fill="none" stroke="#E2574C" stroke-width="3"/>
+          <path d="M200 60 L238 74 V112 C238 140 200 158 200 158 C200 158 162 140 162 112 V74 Z"
+                fill="#12222B" stroke="#55D6C2" stroke-width="2.5"/>
+          <circle cx="200" cy="106" r="10" fill="#55D6C2"/>
+          <g fill="#55D6C2" opacity="0.3"><rect x="70" y="310" width="260" height="8"/><rect x="70" y="330" width="260" height="8"/></g>
+        </svg>
+        <span class="work-arrow" aria-hidden="true">→</span>
+      </div>
+      <div class="work-meta mono"><span>02 — DETECTION ENGINE</span><span>2026</span></div>
+      <h3 class="display work-title">AVL &amp; THE FOUR RULES</h3>
+      <div class="work-sub mono">FARYAL · M2</div>
+    </a>
+
+    <a class="work-card" href="#source" data-reveal data-delay="200">
+      <div class="work-art">
+        <svg viewBox="0 0 400 400" aria-hidden="true">
+          <rect width="400" height="400" fill="#0B141B"/>
+          <g stroke="#2E4753" stroke-width="2">
+            <line x1="90" y1="300" x2="180" y2="210"/><line x1="180" y1="210" x2="290" y2="240"/>
+            <line x1="180" y1="210" x2="230" y2="110"/><line x1="290" y1="240" x2="330" y2="330"/>
+            <line x1="230" y1="110" x2="330" y2="330" opacity="0"/>
+          </g>
+          <g stroke="#E8C46A" stroke-width="3" fill="none" stroke-dasharray="8 8">
+            <polyline points="90,300 180,210 230,110"/>
+          </g>
+          <g fill="#12222B" stroke="#55D6C2" stroke-width="2">
+            <circle cx="90" cy="300" r="20"/><circle cx="180" cy="210" r="20"/><circle cx="290" cy="240" r="16"/><circle cx="330" cy="330" r="16"/>
+          </g>
+          <path d="M230 92 l11 11 -11 11 -11 -11 z" fill="#E8C46A"/>
+          <circle cx="230" cy="110" r="20" fill="#12222B" stroke="#E8C46A" stroke-width="2.5"/>
+        </svg>
+        <span class="work-arrow" aria-hidden="true">→</span>
+      </div>
+      <div class="work-meta mono"><span>03 — ATTACK ANALYSIS</span><span>2026</span></div>
+      <h3 class="display work-title">GRAPH, BFS &amp; DIJKSTRA</h3>
+      <div class="work-sub mono">ABRAR · M3</div>
+    </a>
+
+    <a class="work-card" href="#source" data-reveal data-delay="300">
+      <div class="work-art">
+        <svg viewBox="0 0 400 400" aria-hidden="true">
+          <rect width="400" height="400" fill="#0B141B"/>
+          <rect x="50" y="80" width="300" height="220" fill="#0E1B23" stroke="#2E4753" stroke-width="2"/>
+          <rect x="50" y="80" width="300" height="26" fill="#12222B"/>
+          <circle cx="66" cy="93" r="4" fill="#E2574C"/><circle cx="80" cy="93" r="4" fill="#E8C46A"/><circle cx="94" cy="93" r="4" fill="#55D6C2"/>
+          <rect x="62" y="118" width="170" height="168" fill="#0A1219" stroke="#2E4753"/>
+          <g stroke="#2E4753"><line x1="92" y1="160" x2="140" y2="200"/><line x1="140" y1="200" x2="196" y2="160"/><line x1="140" y1="200" x2="140" y2="252"/></g>
+          <circle cx="92" cy="160" r="9" fill="#12222B" stroke="#55D6C2" stroke-width="2"/>
+          <circle cx="140" cy="200" r="9" fill="#12222B" stroke="#E2574C" stroke-width="2"/>
+          <circle cx="196" cy="160" r="9" fill="#12222B" stroke="#55D6C2" stroke-width="2"/>
+          <circle cx="140" cy="252" r="9" fill="#12222B" stroke="#E8C46A" stroke-width="2"/>
+          <rect x="244" y="118" width="94" height="14" fill="#12222B"/>
+          <rect x="244" y="140" width="94" height="10" fill="#55D6C2" opacity="0.35"/>
+          <rect x="244" y="156" width="94" height="10" fill="#E2574C" opacity="0.35"/>
+          <rect x="244" y="172" width="94" height="10" fill="#E8C46A" opacity="0.35"/>
+          <rect x="244" y="196" width="94" height="90" fill="#0A1219" stroke="#2E4753"/>
+          <g fill="#2E4753"><rect x="252" y="206" width="78" height="6"/><rect x="252" y="218" width="60" height="6"/><rect x="252" y="230" width="70" height="6"/></g>
+          <rect x="50" y="312" width="300" height="8" fill="#12222B"/><rect x="50" y="312" width="190" height="8" fill="#55D6C2" opacity="0.5"/>
+        </svg>
+        <span class="work-arrow" aria-hidden="true">→</span>
+      </div>
+      <div class="work-meta mono"><span>04 — CONSOLE GUI</span><span>2026</span></div>
+      <h3 class="display work-title">SFML 3.0 &amp; MAIN LOOP</h3>
+      <div class="work-sub mono">MUHAMMAD AHMED QASIM B · M4</div>
+    </a>
+
+  </div>
+</section>
+
+<!-- ============================== 04 FEATURES ============================== -->
+<section class="section" id="features">
+  <div class="section-head">
+    <span class="mono">04 — SERVICES</span>
+    <span class="mono">(04/08)</span>
+  </div>
+  <h2 class="display h-lg" data-split>WHAT <i>it does</i></h2>
+  <div class="svc-list">
+    <div class="svc-row" data-reveal>
+      <span class="mono svc-num">01</span>
+      <h3 class="display svc-title">REAL-TIME DETECTION</h3>
+      <p class="svc-desc">Four rules scored on every log entry — blacklisted IPs, blacklisted
+      subnets, port sweeps and floods — at O(log n) per entry, with alert masks that keep
+      one host from spamming the feed.</p>
+    </div>
+    <div class="svc-row" data-reveal>
+      <span class="mono svc-num">02</span>
+      <h3 class="display svc-title">IMPACT ANALYSIS</h3>
+      <p class="svc-desc">BFS blast radius, Dijkstra cheapest path to the critical asset and
+      DFS reachability — computed live the moment an alert fires, and drawn on the map.</p>
+    </div>
+    <div class="svc-row" data-reveal>
+      <span class="mono svc-num">03</span>
+      <h3 class="display svc-title">CONTAINMENT</h3>
+      <p class="svc-desc">Quarantine any device to cut its links from the graph, with full
+      undo. The blast radius collapses on screen — the critical asset goes dark.</p>
+    </div>
+    <div class="svc-row" data-reveal>
+      <span class="mono svc-num">04</span>
+      <h3 class="display svc-title">ALERT REPORTS</h3>
+      <p class="svc-desc">The full alert history, sorted by time and severity, written to
+      data/report.txt on demand, on exit, or both — never an alert lost.</p>
+    </div>
+    <div class="svc-row" data-reveal>
+      <span class="mono svc-num">05</span>
+      <h3 class="display svc-title">LIVE CONSOLE</h3>
+      <p class="svc-desc">An SFML 3.0 topology map, alert feed, priority threat queue and
+      playback from 1x to 8x — every pixel drawn from primitives, no textures.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 05 PROCESS ============================== -->
+<section class="section" id="process">
+  <div class="section-head">
+    <span class="mono">05 — PROCESS</span>
+    <span class="mono">(05/08)</span>
+  </div>
+  <h2 class="display h-lg" data-split>HOW <i>it flows</i></h2>
+  <div class="steps-grid">
+    <div class="step" data-reveal>
+      <div class="step-big display" aria-hidden="true">01</div>
+      <div class="mono step-label">STEP 01 / 04</div>
+      <h3 class="display step-title">CONTRACT</h3>
+      <p>One shared header — structs, limits and thresholds — four owners, one set of
+      rules. The team built in parallel without a single merge conflict.</p>
+    </div>
+    <div class="step" data-reveal data-delay="100">
+      <div class="step-big display" aria-hidden="true">02</div>
+      <div class="mono step-label">STEP 02 / 04</div>
+      <h3 class="display step-title">STRUCTURES</h3>
+      <p>Every container hand-rolled — linked lists, queues, stacks, a binary min-heap,
+      a BST and a self-balancing AVL tree. No STL anywhere.</p>
+    </div>
+    <div class="step" data-reveal data-delay="200">
+      <div class="step-big display" aria-hidden="true">03</div>
+      <div class="mono step-label">STEP 03 / 04</div>
+      <h3 class="display step-title">INTEGRATE</h3>
+      <p>Loaders feed the detector, the detector feeds the analysis, one main loop owns
+      every state change. Four test suites keep the whole engine honest.</p>
+    </div>
+    <div class="step" data-reveal data-delay="300">
+      <div class="step-big display" aria-hidden="true">04</div>
+      <div class="mono step-label">STEP 04 / 04</div>
+      <h3 class="display step-title">CONSOLE</h3>
+      <p>The GUI as a pure view — commands up, state down — then the lights dim,
+      the capture plays, and demo day begins.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 06 TEAM ============================== -->
+<section class="section" id="team">
+  <div class="section-head">
+    <span class="mono">06 — WORDS</span>
+    <span class="mono">(06/08)</span>
+  </div>
+  <h2 class="display h-lg" data-split>THE <i>team</i> (04)</h2>
+
+  <div class="carousel" data-reveal>
+    <div class="carousel-stage">
+
+      <figure class="slide active">
+        <div class="slide-quote display"><span class="qmark">“</span>Every queue, stack and heap
+        in this project was written <i>by hand</i> — that’s the part I’m proudest of.</div>
+        <figcaption class="slide-person">
+          <img src="assets/img/manahil.png" alt="Cartoon avatar of Manahil" class="avatar">
+          <div><div class="slide-name display">MANAHIL</div><div class="mono slide-role">M1 · CORE STRUCTURES</div></div>
+        </figcaption>
+      </figure>
+
+      <figure class="slide">
+        <div class="slide-quote display"><span class="qmark">“</span>The detector flags a port sweep
+        on its <i>sixteenth</i> port — and stays quiet otherwise. Precision over noise.</div>
+        <figcaption class="slide-person">
+          <img src="assets/img/faryal.png" alt="Cartoon avatar of Faryal" class="avatar">
+          <div><div class="slide-name display">FARYAL</div><div class="mono slide-role">M2 · DETECTION &amp; STORAGE</div></div>
+        </figcaption>
+      </figure>
+
+      <figure class="slide">
+        <div class="slide-quote display"><span class="qmark">“</span>One click shows the blast radius
+        and the cheapest path to the database — <i>BFS and Dijkstra</i> doing the talking.</div>
+        <figcaption class="slide-person">
+          <img src="assets/img/abrar.png" alt="Cartoon avatar of Abrar" class="avatar">
+          <div><div class="slide-name display">ABRAR</div><div class="mono slide-role">M3 · GRAPH ANALYSIS</div></div>
+        </figcaption>
+      </figure>
+
+      <figure class="slide">
+        <div class="slide-quote display"><span class="qmark">“</span>The console is a <i>pure view</i> —
+        every pixel drawn from primitives, every state change through one loop.</div>
+        <figcaption class="slide-person">
+          <img src="assets/img/qasim.png" alt="Cartoon avatar of Muhammad Ahmed Qasim B" class="avatar">
+          <div><div class="slide-name display">MUHAMMAD AHMED QASIM B</div><div class="mono slide-role">M4 · GUI &amp; APPLICATION</div></div>
+        </figcaption>
+      </figure>
+
+    </div>
+    <div class="carousel-nav">
+      <button class="car-btn mono" id="prevBtn" aria-label="Previous">←</button>
+      <span class="mono car-count" id="carCount">01 / 04</span>
+      <button class="car-btn mono" id="nextBtn" aria-label="Next">→</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 07 QUESTIONS ============================== -->
+<section class="section" id="questions">
+  <div class="section-head">
+    <span class="mono">07 — QUESTIONS</span>
+    <span class="mono">(07/08)</span>
+  </div>
+  <div class="q-head">
+    <div>
+      <h2 class="display h-lg" data-split>BEFORE YOU <i>ask</i></h2>
+      <p class="q-intro" data-reveal>The questions we hear most about this project —
+      from classmates, from the lab, and from the viva panel. Anything else — read the source.</p>
+    </div>
+    <figure class="fig fig-small" data-reveal>
+      <div class="fig-frame">
+        <svg viewBox="0 0 480 380" class="topo-svg" aria-label="CyberGuard console screenshot">
+          <rect x="20" y="20" width="440" height="340" fill="#0A1219" stroke="#2E4753" stroke-width="2"/>
+          <rect x="20" y="20" width="440" height="34" fill="#12222B"/>
+          <circle cx="40" cy="37" r="4" fill="#E2574C"/><circle cx="54" cy="37" r="4" fill="#E8C46A"/><circle cx="68" cy="37" r="4" fill="#55D6C2"/>
+          <rect x="36" y="70" width="268" height="270" fill="#0B141B" stroke="#2E4753"/>
+          <g stroke="#2E4753" stroke-width="2">
+            <line x1="90" y1="130" x2="170" y2="110"/><line x1="170" y1="110" x2="250" y2="150"/>
+            <line x1="170" y1="110" x2="170" y2="210"/><line x1="170" y1="210" x2="110" y2="280"/>
+            <line x1="170" y1="210" x2="250" y2="270"/>
+          </g>
+          <g stroke="#E8C46A" stroke-width="2.5" stroke-dasharray="7 7" fill="none"><polyline points="90,130 170,110 250,150"/></g>
+          <circle cx="90" cy="130" r="12" fill="#12222B" stroke="#E2574C" stroke-width="2"/>
+          <circle cx="170" cy="110" r="12" fill="#12222B" stroke="#55D6C2" stroke-width="2"/>
+          <circle cx="250" cy="150" r="12" fill="#12222B" stroke="#E8C46A" stroke-width="2"/>
+          <circle cx="170" cy="210" r="12" fill="#12222B" stroke="#55D6C2" stroke-width="2"/>
+          <circle cx="110" cy="280" r="12" fill="#12222B" stroke="#55D6C2" stroke-width="2"/>
+          <circle cx="250" cy="270" r="12" fill="#12222B" stroke="#7E8FA3" stroke-width="2"/>
+          <g fill="#E8C46A"><path d="M250 132 l6 6 -6 6 -6 -6 z"/></g>
+          <rect x="316" y="70" width="128" height="24" fill="#12222B"/>
+          <rect x="316" y="76" width="128" height="12" fill="#E2574C" opacity="0.4"/>
+          <rect x="316" y="104" width="128" height="22" fill="#0B141B" stroke="#2E4753"/>
+          <rect x="316" y="132" width="128" height="22" fill="#0B141B" stroke="#2E4753"/>
+          <rect x="316" y="160" width="128" height="22" fill="#0B141B" stroke="#2E4753"/>
+          <rect x="316" y="196" width="128" height="144" fill="#0B141B" stroke="#2E4753"/>
+          <g fill="#2E4753"><rect x="326" y="210" width="108" height="7"/><rect x="326" y="226" width="88" height="7"/><rect x="326" y="242" width="100" height="7"/><rect x="326" y="258" width="70" height="7"/></g>
+          <rect x="326" y="300" width="108" height="26" fill="#12222B" stroke="#55D6C2"/>
+          <rect x="36" y="348" width="268" height="6" fill="#12222B"/><rect x="36" y="348" width="170" height="6" fill="#55D6C2" opacity="0.6"/>
+        </svg>
+      </div>
+      <figcaption class="mono">FIG. 08 — THE CONSOLE, RUNNING</figcaption>
+    </figure>
+  </div>
+
+  <div class="faq">
+    <details class="faq-item" open data-reveal>
+      <summary><span class="mono faq-num">01</span><span class="display faq-q">Why no STL containers?</span><span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-a"><p>It is the course rule — and a good one. Every container in CyberGuard
+      is hand-written, so every complexity claim in the report is ours to defend in the viva.
+      The only external library in the whole project is SFML, and only for the window.</p></div>
+    </details>
+    <details class="faq-item" data-reveal>
+      <summary><span class="mono faq-num">02</span><span class="display faq-q">Why an AVL tree and not a hash table?</span><span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-a"><p>Sorted input can’t break it: AVL gives O(log n) insert and find even
+      when the IPs arrive in order, and range queries over IP ranges come for free —
+      something a hash table simply can’t do.</p></div>
+    </details>
+    <details class="faq-item" data-reveal>
+      <summary><span class="mono faq-num">03</span><span class="display faq-q">How does detection actually work?</span><span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-a"><p>Every source IP keeps windowed counters — requests and distinct ports
+      over five seconds. Four rules fire in order on each entry: exact blacklist, /24 subnet,
+      port sweep (over 15 ports), flood (over 100 requests). An alert mask keeps one IP
+      from raising the same alert twice.</p></div>
+    </details>
+    <details class="faq-item" data-reveal>
+      <summary><span class="mono faq-num">04</span><span class="display faq-q">Why is the GUI kept so separate?</span><span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-a"><p>main.cpp is the only place engine state changes. The GUI reads the
+      graph read-only and sends commands back — which is exactly why the entire engine
+      runs headless in the four test suites, with zero SFML dependency.</p></div>
+    </details>
+    <details class="faq-item" data-reveal>
+      <summary><span class="mono faq-num">05</span><span class="display faq-q">How do we run it?</span><span class="faq-icon" aria-hidden="true">+</span></summary>
+      <div class="faq-a"><p>SFML 3.0.0 on Windows, then <code>.\build.ps1</code> and start
+      <code>CyberGuard.exe</code> from the repository root. The bundled capture plays out of
+      the box — seven alerts across all four rules, in about two minutes.</p></div>
+    </details>
+  </div>
+</section>
+
+<!-- ============================== 08 SOURCE ============================== -->
+<section class="section source" id="source">
+  <div class="section-head">
+    <span class="mono">08 — SOURCE</span>
+    <span class="mono">(08/08)</span>
+  </div>
+  <a class="source-link display" href="https://github.com/raoqasim404/Cyber-Guard" target="_blank" rel="noopener" data-split>
+    VIEW THE <i>source</i> ↗
+  </a>
+  <div class="mono source-url" data-reveal>GITHUB.COM/RAOQASIM404/CYBER-GUARD</div>
+  <div class="mono source-clone" data-reveal data-delay="120">$ git clone https://github.com/raoqasim404/Cyber-Guard.git &amp;&amp; .\build.ps1</div>
+  <div class="source-names mono" data-reveal data-delay="200">MANAHIL&nbsp;&nbsp;✦&nbsp;&nbsp;FARYAL&nbsp;&nbsp;✦&nbsp;&nbsp;ABRAR&nbsp;&nbsp;✦&nbsp;&nbsp;MUHAMMAD AHMED QASIM B</div>
+</section>
+
+</main>
+
+<!-- ============================== FOOTER ============================== -->
+<footer class="footer">
+  <div class="mono">CYBERGUARD — TEAM STUDIO</div>
+  <div class="mono" id="scrollPct">SCROLL 00%</div>
+  <div class="mono">©2026</div>
+</footer>
+
+<script src="assets/js/main.js"></script>
+</body>
+</html>

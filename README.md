@@ -97,6 +97,13 @@ g++ -std=c++17 -Wall -Isrc tests\test_m3.cpp src\analysis\analysis.cpp src\io\ne
 
 Details: see `tests/tests.md`.
 
+## Showcase site
+
+The repository ships a static presentation site in `docs/` (no build step — open
+`docs/index.html`, or enable **GitHub Pages** with source *Deploy from branch →
+main → /docs* to host it at `https://raoqasim404.github.io/Cyber-Guard/`).
+It introduces the project, the four modules, and the team.
+
 ## Team
 
 | Member | Modules |
