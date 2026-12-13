@@ -1,9 +1,13 @@
-// gui.h - SFML 3.0 console GUI for CyberGuard. Owner: M4
+// gui.h - CyberGuard console GUI (SFML 3.0). Owner: M4
 //
 // The GUI is a *view* of the engine plus a small command queue:
 //   - main.cpp feeds it engine state (alerts, analysis, counters)
 //   - the GUI feeds main.cpp back GuiCommands (select / quarantine / undo / pause)
 // The GUI never touches the detector or the trees - it only reads the Graph.
+//
+// Visual style: deep-space navy background with drifting stars, glowing
+// outlined type, particle bursts, screen shake and flash on alerts,
+// banner toasts - the same "game cinema" feel as the team's SFML work.
 #pragma once
 #include <SFML/Graphics.hpp>
 #include "common.h"
@@ -31,10 +35,33 @@ struct GuiButton {
     bool hover;
 };
 
-// A short-lived floating message (bottom-left of the map).
+// A short-lived banner message (scale-in, bottom of the map).
 struct GuiToast {
     char  text[112];
     float age;            // seconds since it was shown
+};
+
+// Background stars / drifting motes.
+struct GuiStar {
+    float x, y;
+    float speed;
+    float size;
+    float phase;          // twinkle offset
+};
+
+// Particle for alert bursts (position, velocity, colour, life 0..1).
+struct GuiParticle {
+    float x, y;
+    float vx, vy;
+    float life;
+    sf::Color color;
+};
+
+// A bright packet travelling along one network link.
+struct GuiPacket {
+    int from, to;
+    float t;              // 0..1 along the link
+    float speed;
 };
 
 class Gui {
@@ -88,7 +115,20 @@ private:
     sf::Vector2f    nodePos[MAX_NODES];
     sf::Color       nodeFlashColor[MAX_NODES];
     float           nodeFlash[MAX_NODES];
-    float           animTime;
+    float           feedAnim[RECENT_ALERTS];           // slide-in per row
+    float           animTime;                          // master clock
+    float           bgPulse;                           // glow pulse phase
+    float           titleFloat;                        // title wobble phase
+    float           bootTime;                          // intro splash timer
+    float           screenFlash;                       // white flash 0..1
+    float           shakeTime;                         // screen shake timer
+    float           shakeX, shakeY;                    // current shake offset
+    GuiStar         stars[90];
+    GuiParticle     particles[160];
+    int             particleCount;
+    GuiPacket       packets[28];
+    int             packetCount;
+    float           packetTimer;
     GuiToast        toasts[3];
     int             toastCount;
     GuiCommand      cmdQueue[8];
@@ -107,7 +147,9 @@ private:
     void handleClick();
     void pushCommand(int type, int node);
     void selectNode(int node);
-
+    void spawnBurst(sf::Vector2f at, sf::Color color, int count);
+    void drawBackground(sf::RenderWindow& window);
+    void drawBoot(sf::RenderWindow& window);
     void drawHeader(sf::RenderWindow& window);
     void drawMap(sf::RenderWindow& window);
     void drawAlertPanel(sf::RenderWindow& window);
