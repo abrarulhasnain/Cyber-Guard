@@ -5,11 +5,15 @@
 //   - the GUI feeds main.cpp back GuiCommands (select / quarantine / undo / pause)
 // The GUI never touches the detector or the trees - it only reads the Graph.
 //
-// Visual style: deep-space navy background with drifting stars, glowing
-// outlined type, particle bursts, screen shake and flash on alerts,
-// banner toasts - the same "game cinema" feel as the team's SFML work.
+// Visual style (v2 "console"): neutral charcoal canvas, hairline panels,
+// one restrained electric-blue accent + amber for the Dijkstra path, real
+// button anatomy, film grain and vignette, and a full set of live motion
+// effects (flowing link dots, animated dashes, breathing blast rings,
+// slide-in alerts, number rolls, boot sequence). The GUI is the only place
+// where any of this lives; the engine stays pure logic.
 #pragma once
 #include <SFML/Graphics.hpp>
+#include <optional>
 #include "common.h"
 #include "ds/graph.h"
 
@@ -30,38 +34,22 @@ struct GuiStats {
 struct GuiButton {
     sf::FloatRect rect;
     char label[24];
-    int  action;          // 0 pause, 1 speed, 2 quarantine, 3 undo, 4 report
+    int  action;          // 0 pause, 2 quarantine, 3 undo, 4 report
     bool enabled;
     bool hover;
 };
 
-// A short-lived banner message (scale-in, bottom of the map).
+// A short-lived banner message (slide-in, bottom of the map panel).
 struct GuiToast {
     char  text[112];
     float age;            // seconds since it was shown
 };
 
-// Background stars / drifting motes.
-struct GuiStar {
+// A ripple that expands and fades at a click point.
+struct GuiRipple {
     float x, y;
-    float speed;
-    float size;
-    float phase;          // twinkle offset
-};
-
-// Particle for alert bursts (position, velocity, colour, life 0..1).
-struct GuiParticle {
-    float x, y;
-    float vx, vy;
-    float life;
+    float age;
     sf::Color color;
-};
-
-// A bright packet travelling along one network link.
-struct GuiPacket {
-    int from, to;
-    float t;              // 0..1 along the link
-    float speed;
 };
 
 class Gui {
@@ -86,7 +74,7 @@ public:
     bool pollCommand(GuiCommand& out);                 // queued clicks
     bool consumeReportRequest();                       // "SAVE REPORT" button
     int  speedIndex() const { return stats.speedIndex; }
-    void setSpeedIndex(int idx);                       // keys 1..4
+    void setSpeedIndex(int idx);                       // keys 1-4
     int  selection() const { return selectedNode; }    // current device selection
 
     // ---- frame ----
@@ -94,8 +82,9 @@ public:
     void draw(sf::RenderWindow& window);               // everything
 
 private:
-    // fonts (bundled JetBrains Mono with a Windows fallback)
-    sf::Font fontReg, fontMed, fontBold;
+    // fonts: Space Grotesk display face + JetBrains Mono data face
+    // (each falls back to the other / system mono if a file is missing)
+    sf::Font fontReg, fontMed, fontBold, fontDisp, fontDispMed;
 
     // read-only view of the engine
     const Graph* graph;
@@ -105,30 +94,31 @@ private:
     AttackAnalysis  analysis;
     bool            hasAnalysis;
     bool            analysisIncident;
+    float           analysisAnim;                      // badge / bar pop-in
     Alert           feed[RECENT_ALERTS];
+    float           feedAnim[RECENT_ALERTS];           // slide-in per row (age)
     int             feedCount;
     Alert           priorityTop[3];
     int             priorityCount;
-    GuiButton       buttons[5];
+    GuiButton       buttons[4];
+    sf::FloatRect   speedCell[4];
+    float           speedThumb;                        // animated segment index
     int             hoveredNode;
     int             selectedNode;
     sf::Vector2f    nodePos[MAX_NODES];
-    sf::Color       nodeFlashColor[MAX_NODES];
-    float           nodeFlash[MAX_NODES];
-    float           feedAnim[RECENT_ALERTS];           // slide-in per row
+    int             nodeDepth[MAX_NODES];              // BFS column (for hop badges)
+    float           nodePulse[MAX_NODES];              // click/alert ripple per node
+    sf::Color       nodePulseCol[MAX_NODES];
+    float           feedFlash;                         // red edge pulse on crit alert
+    float           shakeTime;                         // micro screen shake
+    float           shakeX, shakeY;
     float           animTime;                          // master clock
-    float           bgPulse;                           // glow pulse phase
-    float           titleFloat;                        // title wobble phase
-    float           bootTime;                          // intro splash timer
-    float           screenFlash;                       // white flash 0..1
-    float           shakeTime;                         // screen shake timer
-    float           shakeX, shakeY;                    // current shake offset
-    GuiStar         stars[90];
-    GuiParticle     particles[160];
-    int             particleCount;
-    GuiPacket       packets[28];
-    int             packetCount;
-    float           packetTimer;
+    float           bootTime;                          // intro splash timer (0 = done)
+    float           bootFade;                          // boot fade-out 1 -> 0
+    float           statRoll[8];                       // eased display values (counters, capture)
+    float           toastY[3];
+    GuiRipple       ripples[12];
+    int             rippleCount;
     GuiToast        toasts[3];
     int             toastCount;
     GuiCommand      cmdQueue[8];
@@ -136,23 +126,29 @@ private:
     int             cmdCount;
     bool            reportRequest;
     sf::Vector2f    mousePos;
-    bool            mouseInside;
+    sf::Vector2f    mouseParallax;
 
     // fixed layout (logical canvas 1600 x 900)
-    sf::FloatRect   mapRect, alertRect, inspectRect, footerRect;
+    sf::FloatRect   mapRect, feedRect, inspectRect;
     sf::FloatRect   feedRow[RECENT_ALERTS];
+
+    // prebuilt ambience
+    sf::VertexArray lift;                              // central canvas lift
+    sf::VertexArray vignette;                          // darkened edges
+    sf::Texture     grainTex;
+    std::optional<sf::Sprite> grain;   // SFML 3 Sprite has no default ctor
 
     // helpers
     void computeLayout();
     void handleClick();
     void pushCommand(int type, int node);
     void selectNode(int node);
-    void spawnBurst(sf::Vector2f at, sf::Color color, int count);
-    void drawBackground(sf::RenderWindow& window);
+    void spawnRipple(float x, float y, sf::Color c);
+    void drawAmbience(sf::RenderWindow& window);
     void drawBoot(sf::RenderWindow& window);
     void drawHeader(sf::RenderWindow& window);
     void drawMap(sf::RenderWindow& window);
-    void drawAlertPanel(sf::RenderWindow& window);
+    void drawFeed(sf::RenderWindow& window);
     void drawInspector(sf::RenderWindow& window);
     void drawFooter(sf::RenderWindow& window);
     void drawToasts(sf::RenderWindow& window);

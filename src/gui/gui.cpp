@@ -1,57 +1,80 @@
 // gui.cpp - CyberGuard console GUI (SFML 3.0). Owner: M4
 //
-// Visual language (matches the team's SFML game work):
-//   * deep-space navy gradient + drifting twinkling stars
-//   * bold glowing type with outlines, floating title wobble
-//   * particle bursts + white flash + screen shake on alerts
-//   * travelling packets on the network links (the map feels alive)
-//   * banners that scale in, buttons that light up white on hover
-//   * boot splash: CYBERGUARD scales in over the starfield
+// "Console" visual language (v2, approved design):
+//   * neutral charcoal canvas, hairline panels, film grain, vignette
+//   * one electric-blue accent (selection / flow / blast) + amber (Dijkstra)
+//   * Space Grotesk display type over JetBrains Mono data type
+//   * real button anatomy (fill / border / hover / press / kbd chips)
+//   * motion everywhere but restrained: boot sequence, flowing link dots,
+//     animated dashes, breathing blast rings, slide-in alerts, number rolls,
+//     shimmer bars, toasts, ripples, micro-shake on critical alerts.
+// The GUI only READS the Graph - engine state never changes from here.
 #include "gui/gui.h"
-#include "ds/queue.h"
 
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <cstdio>
-#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
 
 // ---------------------------------------------------------------- palette
 namespace {
 
-const sf::Color COL_BG_TOP   ( 13,  17,  40);      // space navy, top
-const sf::Color COL_BG_BOT   (  7,   9,  24);      // space navy, bottom
-const sf::Color COL_PANEL    ( 18,  23,  54, 235); // panel fill
-const sf::Color COL_PANEL_HI ( 26,  33,  72, 235); // panel fill, lighter
-const sf::Color COL_EDGE     ( 46,  60, 110);      // default panel edge
-const sf::Color COL_WHITE    (235, 242, 255);
-const sf::Color COL_TEXT_DIM (130, 146, 180);
-const sf::Color COL_CYAN     (  0, 229, 255);      // brand / accent
-const sf::Color COL_TEAL     ( 35, 210, 190);
-const sf::Color COL_GOLD     (255, 205,  60);
-const sf::Color COL_RED      (255,  75,  75);
-const sf::Color COL_GREEN    ( 60, 235, 130);
-const sf::Color COL_ORANGE   (255, 150,  60);
-const sf::Color COL_SLATE    (150, 175, 215);      // quarantined
-const sf::Color COL_INK      ( 10,  12,  30);      // dark text on bright fills
+const sf::Color COL_BG      ( 10,  10,  12);   // canvas
+const sf::Color COL_PANEL   ( 16,  16,  20);   // panel fill
+const sf::Color COL_PANEL2  ( 23,  23,  28);   // raised fill (tiles, chips)
+const sf::Color COL_LINE    ( 38,  38,  45);   // hairline
+const sf::Color COL_LINE2   ( 55,  55,  64);   // stronger hairline
+const sf::Color COL_TXT     (237, 237, 240);   // primary text
+const sf::Color COL_DIM     (156, 156, 166);   // secondary text
+const sf::Color COL_FAINT   (102, 102, 112);   // tertiary text
+const sf::Color COL_ACC     (108, 141, 255);   // accent (selection / flow)
+const sf::Color COL_PATH    (245, 187,  77);   // Dijkstra / critical asset
+const sf::Color COL_SAFE    ( 84, 209, 139);
+const sf::Color COL_SUSP    (240, 182,  72);
+const sf::Color COL_INF     (255, 102, 102);
+const sf::Color COL_QUAR    (150, 150, 160);
+const sf::Color COL_INK     ( 10,  10,  12);   // dark text on light fill
 
 const float LOGICAL_W = 1600.f;
 const float LOGICAL_H = 900.f;
+const float BOOT_LEN  = 2.6f;                  // boot splash visible time
 
-// ------------------------------------------------------------ small utils
-
-sf::Color withAlpha(sf::Color c, unsigned a) {
-    c.a = static_cast<std::uint8_t>(a > 255 ? 255 : a);
+// ------------------------------------------------------------- color utils
+sf::Color withA(sf::Color c, unsigned a) {
+    c.a = static_cast<std::uint8_t>(a > 255u ? 255u : a);
     return c;
 }
 
+sf::Color mix(sf::Color a, sf::Color b, float t) {
+    if (t < 0.f) t = 0.f;
+    if (t > 1.f) t = 1.f;
+    return sf::Color(
+        static_cast<std::uint8_t>(a.r + (b.r - a.r) * t),
+        static_cast<std::uint8_t>(a.g + (b.g - a.g) * t),
+        static_cast<std::uint8_t>(a.b + (b.b - a.b) * t),
+        static_cast<std::uint8_t>(a.a + (b.a - a.a) * t));
+}
+
+// -------------------------------------------------------------- easing etc
+float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+float lerpf(float a, float b, float t)    { return a + (b - a) * t; }
+float easeOutCubic(float t)               { t = clampf(t, 0.f, 1.f); float u = 1.f - t; return 1.f - u * u * u; }
+float easeOutBack(float t) {
+    t = clampf(t, 0.f, 1.f);
+    float c1 = 1.70158f, c3 = c1 + 1.f, u = t - 1.f;
+    return 1.f + c3 * u * u * u + c1 * u * u;
+}
+float smooth01(float t)                   { t = clampf(t, 0.f, 1.f); return t * t * (3.f - 2.f * t); }
+
 sf::Color statusColor(int status) {
     switch (status) {
-        case STATUS_SAFE:        return COL_GREEN;
-        case STATUS_SUSPICIOUS:  return COL_GOLD;
-        case STATUS_INFECTED:    return COL_RED;
-        case STATUS_QUARANTINED: return COL_SLATE;
-        default:                 return COL_WHITE;
+        case STATUS_SAFE:        return COL_SAFE;
+        case STATUS_SUSPICIOUS:  return COL_SUSP;
+        case STATUS_INFECTED:    return COL_INF;
+        case STATUS_QUARANTINED: return COL_QUAR;
+        default:                 return COL_TXT;
     }
 }
 
@@ -75,398 +98,536 @@ const char* alertTypeName(int type) {
     }
 }
 
-const char* severityShort(int severity) {
-    switch (severity) {
+const char* sevName(int sev) {
+    switch (sev) {
         case SEV_CRITICAL: return "CRITICAL";
         case SEV_HIGH:     return "HIGH";
         case SEV_MEDIUM:   return "MEDIUM";
-        default:           return "?";
+        default:           return "UNKNOWN";
     }
 }
 
-sf::Color severityColor(int severity) {
-    switch (severity) {
-        case SEV_CRITICAL: return COL_RED;
-        case SEV_HIGH:     return COL_ORANGE;
-        case SEV_MEDIUM:   return COL_GOLD;
-        default:           return COL_WHITE;
+sf::Color sevColor(int sev) {
+    switch (sev) {
+        case SEV_CRITICAL: return COL_INF;
+        case SEV_HIGH:     return COL_SUSP;
+        case SEV_MEDIUM:   return sf::Color(216, 178,  92);
+        default:           return COL_DIM;
     }
 }
 
-// Linear gradient quad (two triangles, vertex colours blend for free).
-void drawGradient(sf::RenderTarget& t, sf::Vector2f pos, sf::Vector2f size,
-                  sf::Color top, sf::Color bottom) {
-    sf::Vertex v[6];
-    v[0].position = pos;                            v[0].color = top;
-    v[1].position = {pos.x + size.x, pos.y};        v[1].color = top;
-    v[2].position = {pos.x, pos.y + size.y};        v[2].color = bottom;
-    v[3].position = {pos.x + size.x, pos.y};        v[3].color = top;
-    v[4].position = {pos.x + size.x, pos.y + size.y}; v[4].color = bottom;
-    v[5].position = {pos.x, pos.y + size.y};        v[5].color = bottom;
-    t.draw(v, 6, sf::PrimitiveType::Triangles);
+void mmss(int seconds, char* out, int cap) {
+    int m = seconds / 60, s = seconds % 60;
+    snprintf(out, cap, "%02d:%02d", m, s);
 }
 
-// Line with real thickness (two triangles).
-void drawThickLine(sf::RenderTarget& t, sf::Vector2f a, sf::Vector2f b,
-                   float thickness, sf::Color color) {
-    float dx = b.x - a.x;
-    float dy = b.y - a.y;
-    float len = std::sqrt(dx * dx + dy * dy);
-    if (len < 0.001f) return;
-    float nx = -dy / len * thickness * 0.5f;
-    float ny =  dx / len * thickness * 0.5f;
+// -------------------------------------------------------------- draw utils
 
-    sf::Vertex v[6];
-    v[0].position = {a.x + nx, a.y + ny}; v[0].color = color;
-    v[1].position = {a.x - nx, a.y - ny}; v[1].color = color;
-    v[2].position = {b.x + nx, b.y + ny}; v[2].color = color;
-    v[3].position = {a.x - nx, a.y - ny}; v[3].color = color;
-    v[4].position = {b.x - nx, b.y - ny}; v[4].color = color;
-    v[5].position = {b.x + nx, b.y + ny}; v[5].color = color;
-    t.draw(v, 6, sf::PrimitiveType::Triangles);
+// Text with horizontal alignment ('l' | 'c' | 'r'), optional tracking.
+void textAt(sf::RenderWindow& w, const sf::Font& f, float size, const sf::String& s,
+            sf::Color c, float x, float y, char align, float tracking = 1.f) {
+    sf::Text t(f, s, static_cast<unsigned>(size));
+    t.setFillColor(c);
+    if (tracking != 1.f) t.setLetterSpacing(tracking);
+    sf::FloatRect b = t.getLocalBounds();
+    if (align == 'c')      t.setPosition({x - b.size.x * 0.5f - b.position.x, y});
+    else if (align == 'r') t.setPosition({x - b.size.x - b.position.x, y});
+    else                   t.setPosition({x - b.position.x, y});
+    w.draw(t);
 }
 
-sf::Vector2f lerp2f(sf::Vector2f a, sf::Vector2f b, float t) {
-    return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t};
+// Text vertically centered on y (for chips / rows), alignment as above.
+void textMid(sf::RenderWindow& w, const sf::Font& f, float size, const sf::String& s,
+             sf::Color c, float x, float y, char align, float tracking = 1.f) {
+    sf::Text t(f, s, static_cast<unsigned>(size));
+    t.setFillColor(c);
+    if (tracking != 1.f) t.setLetterSpacing(tracking);
+    sf::FloatRect b = t.getLocalBounds();
+    float left = (align == 'c') ? x - b.size.x * 0.5f - b.position.x
+               : (align == 'r') ? x - b.size.x - b.position.x
+                                : x - b.position.x;
+    t.setPosition({left, y - (b.size.y * 0.5f + b.position.y)});
+    w.draw(t);
 }
 
-// Text with a coloured glow ring (drawn as a thick outline pass first).
-void drawGlowText(sf::RenderTarget& t, const sf::Font& font, const char* str,
-                  unsigned size, sf::Color color, sf::Vector2f pos,
-                  sf::Color glow, float glowThickness = 4.f,
-                  float letterSpacing = 1.f) {
-    sf::Text txt(font, str, size);
-    if (letterSpacing != 1.f) txt.setLetterSpacing(letterSpacing);
-    txt.setPosition(pos);
-    txt.setFillColor(glow);
-    txt.setOutlineColor(glow);
-    txt.setOutlineThickness(glowThickness);
-    t.draw(txt);
-    txt.setFillColor(color);
-    txt.setOutlineThickness(0.f);
-    t.draw(txt);
+float textW(const sf::Font& f, float size, const sf::String& s, float tracking = 1.f) {
+    sf::Text t(f, s, static_cast<unsigned>(size));
+    if (tracking != 1.f) t.setLetterSpacing(tracking);
+    return t.getLocalBounds().size.x;
 }
 
-// Plain text at a position (top-left of the glyphs).
-void drawText(sf::RenderTarget& t, const sf::Font& font, const char* str,
-              unsigned size, sf::Color color, sf::Vector2f pos,
-              float letterSpacing = 1.f) {
-    sf::Text txt(font, str, size);
-    txt.setFillColor(color);
-    txt.setPosition(pos);
-    if (letterSpacing != 1.f) txt.setLetterSpacing(letterSpacing);
-    t.draw(txt);
+// Rounded rectangle as a 12-point convex shape (3 points per corner).
+void rrect(sf::RenderWindow& w, sf::FloatRect r, float radius,
+           sf::Color fill, sf::Color outline = sf::Color::Transparent, float outlineW = 0.f) {
+    float x = r.position.x, y = r.position.y, rw = r.size.x, rh = r.size.y;
+    if (radius > rw * 0.5f) radius = rw * 0.5f;
+    if (radius > rh * 0.5f) radius = rh * 0.5f;
+    sf::ConvexShape s;
+    s.setPointCount(12);
+    const float k = 0.4477f;                       // circular-arc control factor
+    // top edge: (x+r, y) -> (x+rw-r, y)
+    s.setPoint(0,  {x + rw - radius,      y});
+    s.setPoint(1,  {x + rw - radius + radius * k, y});
+    s.setPoint(2,  {x + rw,              y + radius - radius * k});
+    s.setPoint(3,  {x + rw,              y + rh - radius});
+    s.setPoint(4,  {x + rw,              y + rh - radius + radius * k});
+    s.setPoint(5,  {x + rw - radius + radius * k, y + rh});
+    s.setPoint(6,  {x + radius,          y + rh});
+    s.setPoint(7,  {x + radius - radius * k, y + rh});
+    s.setPoint(8,  {x,                   y + rh - radius + radius * k});
+    s.setPoint(9,  {x,                   y + radius});
+    s.setPoint(10, {x,                   y + radius - radius * k});
+    s.setPoint(11, {x + radius - radius * k, y});
+    s.setFillColor(fill);
+    if (outlineW > 0.f) {
+        s.setOutlineColor(outline);
+        s.setOutlineThickness(outlineW);
+    }
+    w.draw(s);
 }
 
-// Text centred on a point.
-void drawTextCentered(sf::RenderTarget& t, const sf::Font& font, const char* str,
-                      unsigned size, sf::Color color, sf::Vector2f center,
-                      float letterSpacing = 1.f) {
-    sf::Text txt(font, str, size);
-    txt.setFillColor(color);
-    if (letterSpacing != 1.f) txt.setLetterSpacing(letterSpacing);
-    sf::FloatRect b = txt.getLocalBounds();
-    txt.setPosition({center.x - b.position.x - b.size.x * 0.5f,
-                     center.y - b.position.y - b.size.y * 0.5f});
-    t.draw(txt);
+// Thick line between two points (quad), works for any direction.
+void thickLine(sf::RenderWindow& w, sf::Vector2f a, sf::Vector2f b,
+               float thickness, sf::Color c) {
+    sf::Vector2f d = b - a;
+    float len = std::sqrt(d.x * d.x + d.y * d.y);
+    if (len < 0.5f) return;
+    sf::Vector2f n(-d.y / len * thickness * 0.5f, d.x / len * thickness * 0.5f);
+    sf::ConvexShape s;
+    s.setPointCount(4);
+    s.setPoint(0, {a.x + n.x, a.y + n.y});
+    s.setPoint(1, {b.x + n.x, b.y + n.y});
+    s.setPoint(2, {b.x - n.x, b.y - n.y});
+    s.setPoint(3, {a.x - n.x, a.y - n.y});
+    s.setFillColor(c);
+    w.draw(s);
 }
 
-// Text centred on a point with glow.
-void drawGlowCentered(sf::RenderTarget& t, const sf::Font& font, const char* str,
-                      unsigned size, sf::Color color, sf::Vector2f center,
-                      sf::Color glow, float glowThickness = 4.f,
-                      float letterSpacing = 1.f) {
-    sf::Text txt(font, str, size);
-    if (letterSpacing != 1.f) txt.setLetterSpacing(letterSpacing);
-    sf::FloatRect b = txt.getLocalBounds();
-    txt.setPosition({center.x - b.position.x - b.size.x * 0.5f,
-                     center.y - b.position.y - b.size.y * 0.5f});
-    txt.setFillColor(glow);
-    txt.setOutlineColor(glow);
-    txt.setOutlineThickness(glowThickness);
-    t.draw(txt);
-    txt.setFillColor(color);
-    txt.setOutlineThickness(0.f);
-    t.draw(txt);
+void dashedLine(sf::RenderWindow& w, sf::Vector2f a, sf::Vector2f b,
+                float thickness, sf::Color c, float dash, float gap, float offset) {
+    sf::Vector2f d = b - a;
+    float len = std::sqrt(d.x * d.x + d.y * d.y);
+    if (len < 1.f) return;
+    sf::Vector2f u(d.x / len, d.y / len);
+    float pos = -offset;
+    while (pos < len) {
+        float s0 = pos < 0.f ? 0.f : pos;
+        float s1 = pos + dash;
+        if (s1 > len) s1 = len;
+        if (s1 > s0)
+            thickLine(w, {a.x + u.x * s0, a.y + u.y * s0},
+                      {a.x + u.x * s1, a.y + u.y * s1}, thickness, c);
+        pos += dash + gap;
+    }
 }
 
-// Text whose right edge lands on 'right'.
-void drawTextRight(sf::RenderTarget& t, const sf::Font& font, const char* str,
-                   unsigned size, sf::Color color, float right, float y,
-                   float letterSpacing = 1.f) {
-    sf::Text txt(font, str, size);
-    txt.setFillColor(color);
-    if (letterSpacing != 1.f) txt.setLetterSpacing(letterSpacing);
-    sf::FloatRect b = txt.getLocalBounds();
-    txt.setPosition({right - b.position.x - b.size.x, y});
-    t.draw(txt);
+void dashedCircle(sf::RenderWindow& w, sf::Vector2f c, float radius,
+                  sf::Color col, float thickness, float arcFrac, float rot) {
+    const int SEG = 26;
+    for (int i = 0; i < SEG; i++) {
+        if ((i % 2) == 1) continue;                 // every other arc = dashes
+        float a0 = rot + (static_cast<float>(i) / SEG) * 6.2831853f;
+        float a1 = a0 + (6.2831853f / SEG) * arcFrac;
+        sf::Vector2f p0(c.x + std::cos(a0) * radius, c.y + std::sin(a0) * radius);
+        sf::Vector2f p1(c.x + std::cos(a1) * radius, c.y + std::sin(a1) * radius);
+        thickLine(w, p0, p1, thickness, col);
+    }
 }
 
-// Panel: navy fill, glowing edge (two passes: soft glow + crisp border).
-void drawPanel(sf::RenderTarget& t, sf::FloatRect r, sf::Color edge) {
-    drawGradient(t, r.position, r.size, COL_PANEL_HI, COL_PANEL);
-
-    // soft outer glow
-    sf::RectangleShape glow(r.size);
-    glow.setPosition(r.position);
-    glow.setFillColor(sf::Color::Transparent);
-    glow.setOutlineColor(withAlpha(edge, 26));
-    glow.setOutlineThickness(6.f);
-    t.draw(glow);
-
-    // crisp border
-    sf::RectangleShape border(r.size);
-    border.setPosition(r.position);
-    border.setFillColor(sf::Color::Transparent);
-    border.setOutlineColor(withAlpha(edge, 160));
-    border.setOutlineThickness(1.5f);
-    t.draw(border);
+// Small pill chip with centered text. Returns its width.
+float chip(sf::RenderWindow& w, const sf::Font& f, float x, float y,
+           const sf::String& label, sf::Color fg, sf::Color bg, sf::Color border,
+           float size = 8.5f, float pad = 8.f, bool fromLeft = true) {
+    float tw = textW(f, size, label, 1.06f);
+    float cw = tw + pad * 2.f, ch = size + 9.f;
+    float cx = fromLeft ? x : x - cw;
+    rrect(w, sf::FloatRect({cx, y}, {cw, ch}), ch * 0.5f, bg, border, 1.f);
+    textMid(w, f, size, label, fg, cx + cw * 0.5f, y + ch * 0.5f, 'c', 1.06f);
+    return cw;
 }
 
-// Open a font from the bundled file, falling back to a Windows system font.
-bool openFont(sf::Font& f, const char* bundled, const char* fallback) {
-    if (f.openFromFile(bundled)) return true;
-    if (fallback != nullptr && f.openFromFile(fallback)) return true;
-    return false;
+// Chevron ('>') at p pointing along unit direction u.
+void chevron(sf::RenderWindow& w, sf::Vector2f p, sf::Vector2f u, float size, sf::Color c) {
+    sf::Vector2f n(-u.y, u.x);
+    sf::Vector2f a(p.x - u.x * size * 0.5f, p.y - u.y * size * 0.5f);
+    sf::Vector2f b(p.x + u.x * size * 0.5f, p.y + u.y * size * 0.5f);
+    thickLine(w, a, {b.x + n.x * size * 0.55f, b.y + n.y * size * 0.55f}, 2.f, c);
+    thickLine(w, a, {b.x - n.x * size * 0.55f, b.y - n.y * size * 0.55f}, 2.f, c);
 }
 
-// "MM:SS" from a seconds counter. out must hold >= 6 chars.
-void formatClock(float seconds, char* out) {
-    int s = static_cast<int>(seconds);
-    if (s < 0) s = 0;
-    sprintf(out, "%02d:%02d", s / 60, s % 60);
+// Panel body used by map / feed / inspector.
+void panel(sf::RenderWindow& w, sf::FloatRect r) {
+    rrect(w, r, 14.f, COL_PANEL, COL_LINE, 1.f);
+    // faint top-edge highlight (light from above)
+    thickLine(w, {r.position.x + 14.f, r.position.y + 0.5f},
+              {r.position.x + r.size.x - 14.f, r.position.y + 0.5f}, 1.f, withA(COL_LINE2, 140));
 }
 
-// Ease-out cubic for banner / boot scale-ins.
-float easeOut(float x) {
-    if (x < 0.f) x = 0.f;
-    if (x > 1.f) x = 1.f;
-    return 1.f - (1.f - x) * (1.f - x) * (1.f - x);
+// Leader-dotted metric row: LABEL  .........  value
+void leaderRow(sf::RenderWindow& w, const sf::Font& f, float x, float right, float y,
+               const char* label, const char* tag, const char* value, sf::Color valCol) {
+    textAt(w, f, 9, label, COL_FAINT, x, y, 'l', 1.2f);
+    float lx = x + textW(f, 9, label, 1.2f) + 8.f;
+    if (tag && tag[0]) {
+        textAt(w, f, 9, tag, COL_DIM, lx, y, 'l', 1.2f);
+        lx += textW(f, 9, tag, 1.2f) + 8.f;
+    }
+    float vw = textW(f, 10, value, 1.05f);
+    float dotsEnd = right - vw - 12.f;
+    for (float dx = lx + 2.f; dx < dotsEnd; dx += 7.f)
+        rrect(w, sf::FloatRect({dx, y + 7.f}, {1.6f, 1.6f}), 0.8f, withA(COL_LINE2, 220));
+    textAt(w, f, 10, value, valCol, right, y, 'r', 1.05f);
 }
 
-// Small random float in [-1, 1].
-float randf() {
-    return (static_cast<float>(rand() % 2001) - 1000.f) / 1000.f;
+// Simple line-art glyphs for the device tiles.
+enum GlyphKind { GL_GLOBE, GL_SHIELD, GL_ROUTER, GL_SERVER, GL_MONITOR };
+
+GlyphKind glyphFor(const char* name) {
+    if (std::strstr(name, "Internet")) return GL_GLOBE;
+    if (std::strstr(name, "Firewall")) return GL_SHIELD;
+    if (std::strstr(name, "Router"))   return GL_ROUTER;
+    if (std::strstr(name, "Server"))   return GL_SERVER;
+    return GL_MONITOR;
+}
+
+void drawGlyph(sf::RenderWindow& w, sf::Vector2f c, GlyphKind kind, sf::Color col) {
+    switch (kind) {
+        case GL_GLOBE: {
+            sf::CircleShape ring(8.5f);
+            ring.setPosition({c.x - 8.5f, c.y - 8.5f});
+            ring.setFillColor(sf::Color::Transparent);
+            ring.setOutlineColor(col);
+            ring.setOutlineThickness(1.4f);
+            w.draw(ring);
+            thickLine(w, {c.x - 8.5f, c.y}, {c.x + 8.5f, c.y}, 1.3f, col);
+            thickLine(w, {c.x, c.y - 8.5f}, {c.x, c.y + 8.5f}, 1.3f, col);
+            sf::CircleShape mid(4.2f);
+            mid.setPosition({c.x - 4.2f, c.y - 8.5f});
+            mid.setFillColor(sf::Color::Transparent);
+            mid.setOutlineColor(col);
+            mid.setOutlineThickness(1.1f);
+            w.draw(mid);
+            break;
+        }
+        case GL_SHIELD: {
+            sf::ConvexShape s;
+            s.setPointCount(6);
+            s.setPoint(0, {c.x - 7.f, c.y - 8.f});
+            s.setPoint(1, {c.x + 7.f, c.y - 8.f});
+            s.setPoint(2, {c.x + 7.f, c.y + 1.f});
+            s.setPoint(3, {c.x,      c.y + 9.f});
+            s.setPoint(4, {c.x - 7.f, c.y + 1.f});
+            s.setPoint(5, {c.x - 7.f, c.y - 8.f});
+            s.setFillColor(sf::Color::Transparent);
+            s.setOutlineColor(col);
+            s.setOutlineThickness(1.5f);
+            w.draw(s);
+            break;
+        }
+        case GL_ROUTER: {
+            rrect(w, sf::FloatRect({c.x - 8.f, c.y - 2.f}, {16.f, 9.f}), 2.5f,
+                  sf::Color::Transparent, col, 1.5f);
+            thickLine(w, {c.x - 5.f, c.y - 2.f}, {c.x - 7.5f, c.y - 8.f}, 1.3f, col);
+            thickLine(w, {c.x + 5.f, c.y - 2.f}, {c.x + 7.5f, c.y - 8.f}, 1.3f, col);
+            rrect(w, sf::FloatRect({c.x - 8.6f, c.y - 9.4f}, {2.2f, 2.2f}), 1.1f, col);
+            rrect(w, sf::FloatRect({c.x + 6.4f, c.y - 9.4f}, {2.2f, 2.2f}), 1.1f, col);
+            break;
+        }
+        case GL_SERVER: {
+            for (int i = 0; i < 3; i++) {
+                float y = c.y - 8.f + i * 6.5f;
+                rrect(w, sf::FloatRect({c.x - 9.f, y}, {18.f, 4.6f}), 1.6f,
+                      sf::Color::Transparent, col, 1.3f);
+                rrect(w, sf::FloatRect({c.x + 5.4f, y + 1.5f}, {1.8f, 1.8f}), 0.9f, col);
+            }
+            break;
+        }
+        default: {  // GL_MONITOR
+            rrect(w, sf::FloatRect({c.x - 9.f, c.y - 8.f}, {18.f, 12.5f}), 2.5f,
+                  sf::Color::Transparent, col, 1.5f);
+            thickLine(w, {c.x, c.y + 4.5f}, {c.x, c.y + 8.f}, 1.4f, col);
+            thickLine(w, {c.x - 5.f, c.y + 8.2f}, {c.x + 5.f, c.y + 8.2f}, 1.4f, col);
+            break;
+        }
+    }
 }
 
 } // namespace
 
-// ------------------------------------------------------------------ layout
+// ============================================================== lifecycle
 
-// Fills the panel rectangles and places nodes in BFS-depth columns.
-// Time: O(V + E)
-void Gui::computeLayout() {
-    mapRect    = sf::FloatRect({24.f, 120.f}, {984.f, 620.f});
-    alertRect  = sf::FloatRect({1032.f, 120.f}, {544.f, 404.f});
-    inspectRect= sf::FloatRect({1032.f, 540.f}, {544.f, 200.f});
-    footerRect = sf::FloatRect({24.f, 764.f}, {1552.f, 112.f});
-
-    const int n = graph->nodeCount();
-
-    // BFS depth of every node starting from node 0
-    int depth[MAX_NODES];
-    for (int i = 0; i < MAX_NODES; i++) depth[i] = -1;
-    Queue<int> q;
-    if (n > 0) {
-        depth[0] = 0;
-        q.enqueue(0);
-    }
-    while (!q.isEmpty()) {
-        int u = q.dequeue();
-        for (const LinkedList<Edge>::Node* p = graph->neighbors(u).head();
-             p != nullptr; p = p->next) {
-            int v = p->data.to;
-            if (depth[v] == -1) {
-                depth[v] = depth[u] + 1;
-                q.enqueue(v);
-            }
-        }
-    }
-    for (int i = 0; i < n; i++)            // disconnected leftovers -> column 0
-        if (depth[i] == -1) depth[i] = 0;
-
-    int maxDepth = 0;
-    int maxRows = 1;
-    for (int d = 0; d < n + 1; d++) {
-        int rows = 0;
-        for (int i = 0; i < n; i++) if (depth[i] == d) rows++;
-        if (rows > 0 && d > maxDepth) maxDepth = d;
-        if (rows > maxRows) maxRows = rows;
-    }
-
-    float areaX = mapRect.position.x + 76.f;
-    float areaW = mapRect.size.x - 152.f;
-    float areaY = mapRect.position.y + 92.f;
-    float areaH = mapRect.size.y - 176.f;
-    float colStep = (maxDepth > 0) ? areaW / maxDepth : 0.f;
-    float rowStep = (maxRows > 1) ? areaH / (maxRows - 1) : 0.f;
-    if (rowStep > 132.f) rowStep = 132.f;
-
-    for (int d = 0; d <= maxDepth; d++) {
-        int rows = 0;
-        for (int i = 0; i < n; i++) if (depth[i] == d) rows++;
-        int r = 0;
-        for (int i = 0; i < n; i++) {
-            if (depth[i] != d) continue;
-            float x = areaX + d * colStep;
-            float cy = areaY + areaH * 0.5f;
-            float y = (rows > 1) ? cy + (r - (rows - 1) * 0.5f) * rowStep : cy;
-            nodePos[i] = {x, y};
-            r++;
-        }
-    }
-}
-
-// -------------------------------------------------------------------- init
-
-// Loads fonts, zeroes the state, seeds the starfield. Time: O(V + E)
 bool Gui::init(const Graph* network) {
     graph = network;
-    if (graph == nullptr) return false;
 
-    bool fontsOk = openFont(fontReg,  "assets/fonts/JetBrainsMono-Regular.ttf", "C:/Windows/Fonts/consola.ttf");
-    bool medOk   = openFont(fontMed,  "assets/fonts/JetBrainsMono-Medium.ttf",  "C:/Windows/Fonts/consola.ttf");
-    bool boldOk  = openFont(fontBold, "assets/fonts/JetBrainsMono-Bold.ttf",    "C:/Windows/Fonts/consolab.ttf");
-    if (!fontsOk) return false;
-    if (!medOk)  fontMed  = fontReg;
-    if (!boldOk) fontBold = fontReg;
+    bool okReg  = fontReg.openFromFile("assets/fonts/JetBrainsMono-Regular.ttf");
+    bool okMed  = fontMed.openFromFile("assets/fonts/JetBrainsMono-Medium.ttf");
+    bool okBold = fontBold.openFromFile("assets/fonts/JetBrainsMono-Bold.ttf");
+    bool okDisp = fontDisp.openFromFile("assets/fonts/SpaceGrotesk-Bold.ttf");
+    bool okDMed = fontDispMed.openFromFile("assets/fonts/SpaceGrotesk-Medium.ttf");
+    if (!okReg && !okMed && !okBold && !okDisp && !okDMed) return false;
 
-    stats = GuiStats();
-    analysis = AttackAnalysis();
+    // graceful fallbacks so a missing file never breaks the layout
+    if (!okReg)  { bool okConsola = fontReg.openFromFile("assets/fonts/consola.ttf");
+                   (void)okConsola; }
+    if (!okMed)  fontMed  = okReg ? fontReg : fontBold;
+    if (!okBold) fontBold = fontMed;
+    if (!okDisp) fontDisp = fontBold;
+    if (!okDMed) fontDispMed = fontDisp;
+
+    stats = GuiStats{};
+    analysis = AttackAnalysis{};
     hasAnalysis = false;
     analysisIncident = false;
+    analysisAnim = 0.f;
     feedCount = 0;
     priorityCount = 0;
     hoveredNode = -1;
     selectedNode = -1;
-    animTime = 0.f;
-    bgPulse = 0.f;
-    titleFloat = 0.f;
-    bootTime = 0.f;
-    screenFlash = 0.f;
+    speedThumb = 0.f;
+    feedFlash = 0.f;
     shakeTime = 0.f;
-    shakeX = 0.f;
-    shakeY = 0.f;
-    particleCount = 0;
-    packetCount = 0;
-    packetTimer = 0.f;
+    shakeX = shakeY = 0.f;
+    animTime = 0.f;
+    bootTime = 0.f;
+    bootFade = 1.f;
+    rippleCount = 0;
     toastCount = 0;
-    cmdHead = 0;
-    cmdCount = 0;
+    cmdHead = cmdCount = 0;
     reportRequest = false;
-    mousePos = {-1000.f, -1000.f};
-    mouseInside = false;
-    srand(1337);                       // fixed seed: same starfield every run
-    for (int i = 0; i < MAX_NODES; i++) {
-        nodeFlash[i] = 0.f;
-        nodeFlashColor[i] = COL_RED;
-    }
-    for (int i = 0; i < RECENT_ALERTS; i++) feedAnim[i] = 0.f;
+    mousePos = {LOGICAL_W * 0.5f, LOGICAL_H * 0.5f};
+    mouseParallax = {0.f, 0.f};
+    for (int i = 0; i < RECENT_ALERTS; i++) feedAnim[i] = 1e9f;
+    for (int i = 0; i < 8; i++) statRoll[i] = 0.f;
+    for (int i = 0; i < 12; i++) { ripples[i].age = 5.f; ripples[i].x = ripples[i].y = 0.f;
+                                   ripples[i].color = COL_ACC; }
+    for (int i = 0; i < 3; i++) { toasts[i].text[0] = '\0'; toasts[i].age = 1e9f; toastY[i] = 0.f; }
 
-    // starfield
-    for (int i = 0; i < 90; i++) {
-        stars[i].x = static_cast<float>(rand() % 1600);
-        stars[i].y = static_cast<float>(rand() % 900);
-        stars[i].speed = 4.f + static_cast<float>(rand() % 22);
-        stars[i].size = 1.f + static_cast<float>(rand() % 3);
-        stars[i].phase = static_cast<float>(rand() % 628) / 100.f;
+    // ------------------------------------------------------- static ambience
+    // helper: one vertex (SFML 3 Vertex is an aggregate - no 2-arg ctor)
+    auto mk = [](float x, float y, sf::Color c) {
+        sf::Vertex v;
+        v.position = {x, y};
+        v.color = c;
+        v.texCoords = {0.f, 0.f};
+        return v;
+    };
+
+    // central lift: 26 horizontal strips with a soft sine alpha profile
+    // (SFML 3 has no Quads - each strip is two triangles)
+    lift = sf::VertexArray(sf::PrimitiveType::Triangles, 26 * 6);
+    for (int i = 0; i < 26; i++) {
+        float y0 = LOGICAL_H * i / 26.f, y1 = LOGICAL_H * (i + 1) / 26.f;
+        float prof = std::sin(3.1415926f * (i + 0.5f) / 26.f);
+        sf::Color lc(255, 255, 255, static_cast<std::uint8_t>(3.f + 9.f * prof));  // ~3% lift
+        size_t b = static_cast<size_t>(i) * 6;
+        lift[b + 0] = mk(0.f, y0, lc);
+        lift[b + 1] = mk(LOGICAL_W, y0, lc);
+        lift[b + 2] = mk(LOGICAL_W, y1, lc);
+        lift[b + 3] = mk(0.f, y0, lc);
+        lift[b + 4] = mk(LOGICAL_W, y1, lc);
+        lift[b + 5] = mk(0.f, y1, lc);
+    }
+
+    // vignette: dark gradients on all four edges
+    vignette = sf::VertexArray(sf::PrimitiveType::Triangles, 32 * 6);
+    int vi = 0;
+    auto addStrip = [&](sf::Vector2f a, sf::Vector2f b, sf::Vector2f c2, sf::Vector2f d,
+                        unsigned a0, unsigned a1) {
+        sf::Color cA(0, 0, 0, static_cast<std::uint8_t>(a0));
+        sf::Color cB(0, 0, 0, static_cast<std::uint8_t>(a1));
+        size_t o = static_cast<size_t>(vi) * 6;
+        vignette[o + 0] = mk(a.x,  a.y,  cA);
+        vignette[o + 1] = mk(b.x,  b.y,  cB);
+        vignette[o + 2] = mk(c2.x, c2.y, cB);
+        vignette[o + 3] = mk(a.x,  a.y,  cA);
+        vignette[o + 4] = mk(c2.x, c2.y, cB);
+        vignette[o + 5] = mk(d.x,  d.y,  cA);
+        vi++;
+    };
+    const float ED = 90.f;
+    for (int i = 0; i < 8; i++) {
+        float t0 = i / 8.f, t1 = (i + 1) / 8.f;
+        unsigned a0 = static_cast<unsigned>(46 * (1.f - t0)), a1 = static_cast<unsigned>(46 * (1.f - t1));
+        addStrip({0.f, ED * t0}, {LOGICAL_W, ED * t0}, {LOGICAL_W, ED * t1}, {0.f, ED * t1}, a0, a1);                       // top
+        addStrip({0.f, LOGICAL_H - ED * t1}, {LOGICAL_W, LOGICAL_H - ED * t1},
+                 {LOGICAL_W, LOGICAL_H - ED * t0}, {0.f, LOGICAL_H - ED * t0}, a1, a0);                                     // bottom
+        addStrip({ED * t0, 0.f}, {ED * t1, 0.f}, {ED * t1, LOGICAL_H}, {ED * t0, LOGICAL_H}, a0, a1);                       // left
+        addStrip({LOGICAL_W - ED * t1, 0.f}, {LOGICAL_W - ED * t0, 0.f},
+                 {LOGICAL_W - ED * t0, LOGICAL_H}, {LOGICAL_W - ED * t1, LOGICAL_H}, a1, a0);                               // right
+    }
+
+    // film grain (one-time noise texture)
+    {
+        std::vector<std::uint8_t> px(static_cast<size_t>(LOGICAL_W) * static_cast<size_t>(LOGICAL_H) * 4u);
+        unsigned seed = 12345u;
+        for (size_t i = 0; i < px.size(); i += 4) {
+            seed = seed * 1664525u + 1013904223u;
+            std::uint8_t n = static_cast<std::uint8_t>((seed >> 24) & 0xFFu);
+            px[i] = px[i + 1] = px[i + 2] = n;
+            px[i + 3] = 9u;                                   // very low alpha
+        }
+        sf::Image img({static_cast<unsigned>(LOGICAL_W), static_cast<unsigned>(LOGICAL_H)}, px.data());
+        if (grainTex.loadFromImage(img)) {
+            grain.emplace(grainTex);
+            grain->setPosition({0.f, 0.f});
+        }
     }
 
     computeLayout();
 
-    // footer button cluster (right aligned)
-    const float by = footerRect.position.y + 16.f;
-    const float bh = 50.f;
-    float x = footerRect.position.x + footerRect.size.x - 28.f;
-    const float widths[5] = {150.f, 104.f, 190.f, 128.f, 186.f};
-    const int order[5] = {4, 3, 2, 1, 0};
-    for (int k = 0; k < 5; k++) {
-        int idx = order[k];
-        x -= widths[idx];
-        buttons[idx].rect = sf::FloatRect({x, by}, {widths[idx], bh});
-        buttons[idx].action = idx;
-        buttons[idx].enabled = true;
-        buttons[idx].hover = false;
-        x -= 12.f;
-        if (idx == 2) x -= 18.f;
+    // footer buttons (right-aligned cluster)
+    const float by = 806.f, bh = 40.f;
+    float bx = 1564.f;
+    struct BDef { float w; int action; const char* label; };
+    const BDef defs[4] = {
+        {150.f, 4, "SAVE REPORT"},
+        {110.f, 3, "UNDO"},
+        {150.f, 2, "QUARANTINE"},
+        {124.f, 0, "PAUSE"},
+    };
+    for (int i = 0; i < 4; i++) {
+        bx -= defs[i].w;
+        buttons[i].rect = sf::FloatRect({bx, by}, {defs[i].w, bh});
+        buttons[i].action = defs[i].action;
+        std::snprintf(buttons[i].label, sizeof(buttons[i].label), "%s", defs[i].label);
+        buttons[i].enabled = true;
+        buttons[i].hover = false;
+        bx -= 12.f;
     }
-    strcpy(buttons[0].label, "PAUSE");
-    strcpy(buttons[1].label, "SPEED x2");
-    strcpy(buttons[2].label, "QUARANTINE");
-    strcpy(buttons[3].label, "UNDO");
-    strcpy(buttons[4].label, "SAVE REPORT");
+    // header speed cells
+    for (int i = 0; i < 4; i++)
+        speedCell[i] = sf::FloatRect({1244.f + i * 48.f, 31.f}, {46.f, 26.f});
 
     return true;
 }
 
-// ------------------------------------------------------------------- input
-
-// Translates a click into a command / selection. Time: O(1)
-void Gui::handleClick() {
-    // boot splash: any click skips it
-    if (bootTime < 1.8f) {
-        bootTime = 1.8f;
-        return;
+// BFS-depth columns, rows at 128px pitch - reproduces the approved map layout
+// for the demo network and stays correct for any graph. Time: O(V + E)
+void Gui::computeLayout() {
+    const int n = graph ? graph->nodeCount() : 0;
+    for (int i = 0; i < MAX_NODES; i++) {
+        nodePos[i] = {mapRect.position.x + mapRect.size.x * 0.5f,
+                      mapRect.position.y + mapRect.size.y * 0.5f};
+        nodeDepth[i] = -1;
+        nodePulse[i] = 0.f;
+        nodePulseCol[i] = COL_ACC;
     }
+    if (n <= 0) return;
 
-    // 1. buttons first (they sit on top of everything)
-    for (int i = 0; i < 5; i++) {
-        if (!buttons[i].enabled) continue;
-        if (!buttons[i].rect.contains(mousePos)) continue;
-        switch (buttons[i].action) {
-            case 0: pushCommand(CMD_TOGGLE_PAUSE, 0); break;
-            case 1: stats.speedIndex = (stats.speedIndex + 1) % 4; break;
-            case 2: if (selectedNode >= 0) pushCommand(CMD_QUARANTINE, selectedNode); break;
-            case 3: pushCommand(CMD_UNDO, 0); break;
-            case 4: reportRequest = true; break;
-        }
-        return;
-    }
-
-    // 2. alert feed rows: clicking one focuses the attacked device
-    for (int i = 0; i < feedCount; i++) {
-        if (feedRow[i].contains(mousePos)) {
-            if (feed[i].targetNode >= 0) selectNode(feed[i].targetNode);
-            return;
-        }
-    }
-
-    // 3. network nodes
-    int best = -1;
-    float bestD = 38.f * 38.f;
-    for (int i = 0; i < graph->nodeCount(); i++) {
-        float dx = mousePos.x - nodePos[i].x;
-        float dy = mousePos.y - nodePos[i].y;
-        float d = dx * dx + dy * dy;
-        if (d < bestD) {
-            bestD = d;
-            best = i;
+    // simple BFS from node 0 (the Internet device in the demo data)
+    int order[MAX_NODES], qh = 0, qt = 0, depth[MAX_NODES];
+    bool seen[MAX_NODES] = {false};
+    order[qt] = 0; depth[qt] = 0; qt++;
+    seen[0] = true;
+    int maxDepth = 0;
+    while (qh < qt) {
+        int v = order[qh];
+        int dv = depth[qh];
+        qh++;
+        nodeDepth[v] = dv;
+        if (dv > maxDepth) maxDepth = dv;
+        for (const LinkedList<Edge>::Node* p = graph->neighbors(v).head(); p; p = p->next) {
+            int to = p->data.to;
+            if (!seen[to]) {
+                seen[to] = true;
+                order[qt] = to;
+                depth[qt] = dv + 1;
+                qt++;
+            }
         }
     }
-    if (best >= 0) {
-        selectNode(best);
-        return;
+    // disconnected leftovers go into their own column so nothing is offscreen
+    for (int i = 0; i < n; i++) {
+        if (!seen[i]) {
+            order[qt] = i;
+            depth[qt] = maxDepth + 1;
+            qt++;
+        }
     }
+    if (maxDepth < 1) maxDepth = 1;
 
-    // 4. empty click: drop the selection (the assessment stays visible)
-    if (mapRect.contains(mousePos)) selectedNode = -1;
+    const float cx = mapRect.position.x + mapRect.size.x * 0.5f;
+    const float cy = mapRect.position.y + mapRect.size.y * 0.5f - 6.f;
+    const float spacing = (maxDepth >= 4) ? 196.f : (760.f / maxDepth);
+    for (int i = 0; i < qt; i++) {
+        int v = order[i], dv = depth[i];
+        // count column size and index for the row
+        int colCount = 0, colIdx = 0;
+        for (int j = 0; j < qt; j++) {
+            if (depth[j] == dv) {
+                if (j < i) colIdx++;
+                colCount++;
+            }
+        }
+        float x = cx + (static_cast<float>(dv) - maxDepth * 0.5f) * spacing;
+        float y = cy + (static_cast<float>(colIdx) - (colCount - 1) * 0.5f) * 128.f;
+        nodePos[v] = {x, y};
+    }
 }
 
-// Mouse events only - main.cpp owns the keyboard shortcuts. Time: O(1)
-void Gui::handleEvent(const sf::Event& e, const sf::RenderWindow& window) {
-    if (const auto* mm = e.getIf<sf::Event::MouseMoved>()) {
-        mousePos = window.mapPixelToCoords(mm->position);
-        mouseInside = true;
-    }
-    else if (e.is<sf::Event::MouseLeft>()) {
-        mouseInside = false;
-    }
-    else if (const auto* mp = e.getIf<sf::Event::MouseButtonPressed>()) {
-        if (mp->button == sf::Mouse::Button::Left) {
-            mousePos = window.mapPixelToCoords(mp->position);
-            handleClick();
+// ============================================================== engine -> GUI
+
+void Gui::pushAlert(const Alert& a) {
+    if (feedCount < RECENT_ALERTS) {
+        feed[feedCount] = a;
+        feedAnim[feedCount] = 0.f;
+        feedCount++;
+    } else {
+        for (int i = 0; i < RECENT_ALERTS - 1; i++) {
+            feed[i] = feed[i + 1];
+            feedAnim[i] = feedAnim[i + 1];
         }
+        feed[RECENT_ALERTS - 1] = a;
+        feedAnim[RECENT_ALERTS - 1] = 0.f;
     }
+
+    // impact feedback on the target tile
+    if (a.targetNode >= 0 && a.targetNode < graph->nodeCount()) {
+        nodePulse[a.targetNode] = 1e-6f;                 // triggers a ring animation
+        nodePulseCol[a.targetNode] = sevColor(a.severity);
+    }
+    if (a.severity == SEV_CRITICAL) {
+        feedFlash = 1e-6f;                               // edge pulse + micro shake
+        shakeTime = 1e-6f;
+    }
+}
+
+void Gui::setPriority(const Alert* top, int n) {
+    priorityCount = (n > 3) ? 3 : n;
+    for (int i = 0; i < priorityCount; i++) priorityTop[i] = top[i];
+}
+
+void Gui::setAnalysis(const AttackAnalysis& a, bool incident) {
+    analysis = a;
+    hasAnalysis = true;
+    analysisIncident = incident;
+    analysisAnim = 1e-6f;
+}
+
+void Gui::clearAnalysis() {
+    hasAnalysis = false;
+    selectedNode = -1;
+}
+
+void Gui::toast(const char* msg) {
+    for (int i = 0; i < 2; i++) {
+        toasts[i] = toasts[i + 1];
+        toastY[i] = toastY[i + 1];
+    }
+    std::snprintf(toasts[2].text, sizeof(toasts[2].text), "%s", msg);
+    toasts[2].age = 0.f;
+    toastY[2] = 0.f;
+    if (toastCount < 3) toastCount++;
+}
+
+void Gui::setStats(const GuiStats& s) { stats = s; }
+
+// ============================================================== input
+
+void Gui::setSpeedIndex(int idx) {
+    if (idx < 0) idx = 0;
+    if (idx > 3) idx = 3;
+    stats.speedIndex = idx;
 }
 
 void Gui::selectNode(int node) {
@@ -476,9 +637,9 @@ void Gui::selectNode(int node) {
 
 void Gui::pushCommand(int type, int node) {
     if (cmdCount >= 8) return;
-    int idx = (cmdHead + cmdCount) % 8;
-    cmdQueue[idx].type = type;
-    cmdQueue[idx].node = node;
+    GuiCommand& c = cmdQueue[(cmdHead + cmdCount) % 8];
+    c.type = type;
+    c.node = node;
     cmdCount++;
 }
 
@@ -496,930 +657,832 @@ bool Gui::consumeReportRequest() {
     return r;
 }
 
-void Gui::setSpeedIndex(int idx) {
-    if (idx < 0) idx = 0;
-    if (idx > 3) idx = 3;
-    stats.speedIndex = idx;
+void Gui::spawnRipple(float x, float y, sf::Color c) {
+    if (rippleCount >= 12) rippleCount = 0;
+    GuiRipple& r = ripples[rippleCount++];
+    r.x = x; r.y = y; r.age = 0.f; r.color = c;
 }
 
-// ------------------------------------------------------- engine -> GUI feed
+void Gui::handleEvent(const sf::Event& e, const sf::RenderWindow& window) {
+    if (const auto* mm = e.getIf<sf::Event::MouseMoved>()) {
+        mousePos = window.mapPixelToCoords(mm->position);
+        hoveredNode = -1;
+        for (int i = 0; i < graph->nodeCount(); i++) {
+            sf::Vector2f d = mousePos - nodePos[i];
+            if (d.x * d.x + d.y * d.y < 38.f * 38.f) hoveredNode = i;
+        }
+        for (int i = 0; i < 4; i++)
+            buttons[i].hover = buttons[i].rect.contains(mousePos);
+    }
+    else if (const auto* mb = e.getIf<sf::Event::MouseButtonPressed>()) {
+        if (mb->button != sf::Mouse::Button::Left) return;
+        mousePos = window.mapPixelToCoords(mb->position);
 
-// Burst of particles at a point (alert impact effect). Time: O(count)
-void Gui::spawnBurst(sf::Vector2f at, sf::Color color, int count) {
-    for (int i = 0; i < count; i++) {
-        if (particleCount >= 160) return;
-        GuiParticle& p = particles[particleCount++];
-        float ang = (static_cast<float>(rand() % 628)) / 100.f;
-        float spd = 60.f + static_cast<float>(rand() % 180);
-        p.x = at.x;
-        p.y = at.y;
-        p.vx = std::cos(ang) * spd;
-        p.vy = std::sin(ang) * spd;
-        p.life = 1.f;
-        p.color = color;
+        if (bootTime < BOOT_LEN) {                       // click skips the intro
+            bootTime = BOOT_LEN;
+            return;
+        }
+        spawnRipple(mousePos.x, mousePos.y, COL_ACC);
+
+        for (int i = 0; i < 4; i++) {
+            if (speedCell[i].contains(mousePos)) {
+                setSpeedIndex(i);
+                return;
+            }
+        }
+        for (int i = 0; i < 4; i++) {
+            if (!buttons[i].hover && !buttons[i].rect.contains(mousePos)) continue;
+            switch (buttons[i].action) {
+                case 0: pushCommand(CMD_TOGGLE_PAUSE, 0); break;
+                case 2: if (selectedNode >= 0) pushCommand(CMD_QUARANTINE, selectedNode); break;
+                case 3: pushCommand(CMD_UNDO, 0); break;
+                case 4: reportRequest = true; break;
+                default: break;
+            }
+            return;
+        }
+        for (int i = 0; i < graph->nodeCount(); i++) {
+            sf::Vector2f d = mousePos - nodePos[i];
+            if (d.x * d.x + d.y * d.y < 34.f * 34.f) {
+                selectNode(i);
+                return;
+            }
+        }
     }
 }
 
-// Newest alert at the top of the feed + full impact treatment.
-// Time: O(RECENT_ALERTS)
-void Gui::pushAlert(const Alert& a) {
-    for (int i = RECENT_ALERTS - 1; i > 0; i--) {
-        feed[i] = feed[i - 1];
-        feedAnim[i] = feedAnim[i - 1];
-    }
-    feed[0] = a;
-    feedAnim[0] = 0.f;                    // slide-in animation
-    if (feedCount < RECENT_ALERTS) feedCount++;
+// ============================================================== frame
 
-    sf::Color sev = severityColor(a.severity);
-    if (a.targetNode >= 0 && a.targetNode < MAX_NODES) {
-        nodeFlash[a.targetNode] = 1.f;
-        nodeFlashColor[a.targetNode] = sev;
-        spawnBurst(nodePos[a.targetNode], sev, 18);
-    }
-    screenFlash = (a.severity == SEV_CRITICAL) ? 0.55f : 0.25f;
-    if (a.severity == SEV_CRITICAL) {
-        shakeTime = 0.45f;                // criticals shake the whole console
-        spawnBurst(nodePos[a.targetNode >= 0 ? a.targetNode : 0], COL_WHITE, 10);
-    }
-}
-
-// Top of the priority MinHeap, shown as glowing chips. Time: O(1)
-void Gui::setPriority(const Alert* top, int n) {
-    priorityCount = 0;
-    for (int i = 0; i < n && i < 3; i++) {
-        priorityTop[i] = top[i];
-        priorityCount++;
-    }
-}
-
-void Gui::setAnalysis(const AttackAnalysis& a, bool incident) {
-    analysis = a;
-    hasAnalysis = true;
-    analysisIncident = incident;
-}
-
-void Gui::clearAnalysis() {
-    hasAnalysis = false;
-    analysisIncident = false;
-}
-
-void Gui::toast(const char* msg) {
-    if (toastCount == 3) {
-        for (int i = 0; i < 2; i++) toasts[i] = toasts[i + 1];
-        toastCount = 2;
-    }
-    GuiToast& t = toasts[toastCount];
-    snprintf(t.text, sizeof(t.text), "%s", msg);
-    t.age = 0.f;
-    toastCount++;
-}
-
-void Gui::setStats(const GuiStats& s) {
-    stats = s;
-}
-
-// ----------------------------------------------------------------- update
-
-// Per-frame animation clock. Time: O(V + particles + stars)
 void Gui::update(float dt) {
     animTime += dt;
-    bgPulse += dt * 2.f;
-    if (bgPulse > 6.28318f) bgPulse -= 6.28318f;
-    titleFloat += dt;
-    if (bootTime < 1.8f) bootTime += dt;
 
-    // stars drift downward and twinkle
-    for (int i = 0; i < 90; i++) {
-        stars[i].y += stars[i].speed * dt;
-        if (stars[i].y > 910.f) {
-            stars[i].y = -6.f;
-            stars[i].x = static_cast<float>(rand() % 1600);
-        }
+    if (bootTime < BOOT_LEN) {
+        bootTime += dt;
+    } else if (bootFade > 0.f) {
+        bootFade = clampf(bootFade - dt * 2.6f, 0.f, 1.f);
     }
 
-    // particle physics (velocity + slight gravity + fade)
-    for (int i = 0; i < particleCount; i++) {
-        particles[i].x += particles[i].vx * dt;
-        particles[i].y += particles[i].vy * dt;
-        particles[i].vy += 120.f * dt;
-        particles[i].life -= dt * 1.35f;
-    }
-    for (int i = 0; i < particleCount; i++) {
-        if (particles[i].life <= 0.f) {
-            particles[i] = particles[particleCount - 1];
-            particleCount--;
-            i--;
-        }
-    }
+    // eased speed thumb + rolling counters
+    speedThumb += (stats.speedIndex - speedThumb) * clampf(dt * 10.f, 0.f, 1.f);
+    const int counts[4] = {
+        [&] { int c = 0; for (int i = 0; i < graph->nodeCount(); i++) if (graph->node(i).status == STATUS_SAFE) c++; return c; }(),
+        [&] { int c = 0; for (int i = 0; i < graph->nodeCount(); i++) if (graph->node(i).status == STATUS_SUSPICIOUS) c++; return c; }(),
+        [&] { int c = 0; for (int i = 0; i < graph->nodeCount(); i++) if (graph->node(i).status == STATUS_INFECTED) c++; return c; }(),
+        [&] { int c = 0; for (int i = 0; i < graph->nodeCount(); i++) if (graph->node(i).status == STATUS_QUARANTINED) c++; return c; }(),
+    };
+    for (int i = 0; i < 4; i++)
+        statRoll[i] += (counts[i] - statRoll[i]) * clampf(dt * 6.f, 0.f, 1.f);
+    float frac = (stats.logsTotal > 0)
+               ? static_cast<float>(stats.logsDone) / stats.logsTotal : 0.f;
+    statRoll[4] += (frac - statRoll[4]) * clampf(dt * 4.f, 0.f, 1.f);
 
-    // packets travel along links
-    packetTimer -= dt;
-    if (packetTimer <= 0.f && packetCount < 28) {
-        packetTimer = 0.35f;
-        int n = graph->nodeCount();
-        if (n > 1) {
-            int u = rand() % n;
-            int deg = graph->neighbors(u).size();
-            if (deg > 0) {
-                int pick = rand() % deg;
-                int v = -1;
-                int k = 0;
-                for (const LinkedList<Edge>::Node* p = graph->neighbors(u).head();
-                     p != nullptr; p = p->next, k++) {
-                    if (k == pick) { v = p->data.to; break; }
-                }
-                if (v >= 0) {
-                    GuiPacket& pk = packets[packetCount++];
-                    pk.from = u;
-                    pk.to = v;
-                    pk.t = 0.f;
-                    pk.speed = 0.22f + (static_cast<float>(rand() % 40)) / 100.f;
-                }
-            }
+    // per-node pulse rings
+    for (int i = 0; i < MAX_NODES; i++)
+        if (nodePulse[i] > 0.f) {
+            nodePulse[i] += dt;
+            if (nodePulse[i] > 1.2f) nodePulse[i] = 0.f;
         }
-    }
-    for (int i = 0; i < packetCount; i++) {
-        packets[i].t += packets[i].speed * dt;
-        if (packets[i].t >= 1.f) {
-            packets[i] = packets[packetCount - 1];
-            packetCount--;
-            i--;
-        }
-    }
-
-    // alert flashes + feed slide-ins
-    for (int i = 0; i < MAX_NODES; i++) {
-        if (nodeFlash[i] > 0.f) {
-            nodeFlash[i] -= dt * 1.5f;
-            if (nodeFlash[i] < 0.f) nodeFlash[i] = 0.f;
-        }
-    }
-    for (int i = 0; i < RECENT_ALERTS; i++) {
-        if (feedAnim[i] < 1.f) {
-            feedAnim[i] += dt * 3.2f;
-            if (feedAnim[i] > 1.f) feedAnim[i] = 1.f;
-        }
-    }
-
-    // flash + shake decay
-    if (screenFlash > 0.f) {
-        screenFlash -= dt * 2.2f;
-        if (screenFlash < 0.f) screenFlash = 0.f;
+    // feed row slides + alert flash + shake decay
+    for (int i = 0; i < RECENT_ALERTS; i++)
+        if (feedAnim[i] < 1e8f) feedAnim[i] += dt;
+    if (feedFlash > 0.f) {
+        feedFlash += dt;
+        if (feedFlash > 1.1f) feedFlash = 0.f;
     }
     if (shakeTime > 0.f) {
-        shakeTime -= dt;
-        if (shakeTime > 0.f) {
-            shakeX = randf() * 14.f * shakeTime;
-            shakeY = randf() * 10.f * shakeTime;
-        } else {
-            shakeX = 0.f;
-            shakeY = 0.f;
-        }
+        shakeTime += dt;
+        float k = clampf(1.f - shakeTime / 0.32f, 0.f, 1.f);
+        shakeX = std::sin(shakeTime * 71.f) * 3.4f * k;
+        shakeY = std::cos(shakeTime * 63.f) * 2.2f * k;
+        if (shakeTime >= 0.32f) { shakeTime = 0.f; shakeX = shakeY = 0.f; }
     }
-
-    // toasts age out
-    for (int i = 0; i < toastCount; i++) toasts[i].age += dt;
-    for (int i = 0; i < toastCount; i++) {
-        if (toasts[i].age > 3.6f) {
-            for (int k = i; k < toastCount - 1; k++) toasts[k] = toasts[k + 1];
-            toastCount--;
-            i--;
-        }
+    if (analysisAnim > 0.f) {
+        analysisAnim += dt;
+        if (analysisAnim > 1.f) analysisAnim = 1.f;
     }
+    for (int i = 0; i < 3; i++) if (toasts[i].age < 1e8f && toastCount > 0) toasts[i].age += dt;
+    for (int i = 0; i < 12; i++) if (ripples[i].age < 5.f) ripples[i].age += dt;
 
-    // hover pick
-    hoveredNode = -1;
-    if (mouseInside) {
-        float bestD = 38.f * 38.f;
-        for (int i = 0; i < graph->nodeCount(); i++) {
-            float dx = mousePos.x - nodePos[i].x;
-            float dy = mousePos.y - nodePos[i].y;
-            float d = dx * dx + dy * dy;
-            if (d < bestD) {
-                bestD = d;
-                hoveredNode = i;
-            }
-        }
-    }
-
-    // button labels / states
-    strcpy(buttons[0].label, stats.paused ? "RESUME" : "PAUSE");
-    sprintf(buttons[1].label, "SPEED x%d", 1 << stats.speedIndex);
-    buttons[2].enabled = (selectedNode >= 0) &&
-                         (graph->getStatus(selectedNode) != STATUS_QUARANTINED);
-    buttons[3].enabled = stats.undoAvailable;
-    for (int i = 0; i < 5; i++)
-        buttons[i].hover = mouseInside && buttons[i].enabled && buttons[i].rect.contains(mousePos);
+    // mouse parallax for the dot grid
+    mouseParallax.x += ((mousePos.x / LOGICAL_W - 0.5f) * 6.f - mouseParallax.x) * clampf(dt * 3.f, 0.f, 1.f);
+    mouseParallax.y += ((mousePos.y / LOGICAL_H - 0.5f) * 6.f - mouseParallax.y) * clampf(dt * 3.f, 0.f, 1.f);
 }
 
-// ------------------------------------------------------------------- draw
+// ============================================================== drawing
 
-// Everything, under screen shake, with flash overlay on top. Time: O(V + E)
 void Gui::draw(sf::RenderWindow& window) {
-    // apply screen shake to the whole scene
-    sf::View view = window.getView();
-    sf::Vector2f center = view.getCenter();
-    view.setCenter({center.x + shakeX, center.y + shakeY});
-    window.setView(view);
+    // canvas + ambience
+    window.clear(COL_BG);
+    window.draw(lift);
+    drawAmbience(window);
 
-    drawBackground(window);
+    sf::View base = window.getView();
+    sf::View shakeView = base;
+    shakeView.move({shakeX, shakeY});
+    window.setView(shakeView);
 
-    if (bootTime < 1.8f) {
-        drawBoot(window);
-    } else {
-        drawHeader(window);
-        drawMap(window);
-        drawAlertPanel(window);
-        drawInspector(window);
-        drawFooter(window);
-        drawToasts(window);
+    drawHeader(window);
+    drawMap(window);
+    drawFeed(window);
+    drawInspector(window);
+    drawFooter(window);
+    drawToasts(window);
+
+    // alert edge flash (red vignette breathing)
+    if (feedFlash > 0.f) {
+        float k = (feedFlash < 0.5f) ? feedFlash * 2.f : (1.1f - feedFlash) * 1.66f;
+        unsigned a = static_cast<unsigned>(36.f * clampf(k, 0.f, 1.f));
+        sf::RectangleShape top({LOGICAL_W, 46.f});
+        top.setFillColor(withA(COL_INF, a));
+        top.setPosition({0.f, 0.f});
+        window.draw(top);
+        sf::RectangleShape bot({LOGICAL_W, 46.f});
+        bot.setFillColor(withA(COL_INF, a));
+        bot.setPosition({0.f, LOGICAL_H - 46.f});
+        window.draw(bot);
+        sf::RectangleShape lef({46.f, LOGICAL_H});
+        lef.setFillColor(withA(COL_INF, a));
+        lef.setPosition({0.f, 0.f});
+        window.draw(lef);
+        sf::RectangleShape rig({46.f, LOGICAL_H});
+        rig.setFillColor(withA(COL_INF, a));
+        rig.setPosition({LOGICAL_W - 46.f, 0.f});
+        window.draw(rig);
     }
 
-    // white flash overlay (alert impacts)
-    if (screenFlash > 0.f) {
-        sf::RectangleShape flash({LOGICAL_W, LOGICAL_H});
-        flash.setPosition({0.f, 0.f});
-        flash.setFillColor(withAlpha(COL_WHITE, static_cast<unsigned>(110 * screenFlash)));
-        window.draw(flash);
+    // click ripples
+    for (int i = 0; i < 12; i++) {
+        const GuiRipple& r = ripples[i];
+        if (r.age <= 0.f || r.age >= 0.7f) continue;
+        float t = r.age / 0.7f;
+        float radius = 6.f + 42.f * easeOutCubic(t);
+        sf::CircleShape ring(radius);
+        ring.setPosition({r.x - radius, r.y - radius});
+        ring.setFillColor(sf::Color::Transparent);
+        ring.setOutlineColor(withA(r.color, static_cast<unsigned>(120.f * (1.f - t))));
+        ring.setOutlineThickness(1.6f);
+        window.draw(ring);
     }
 
-    // restore the view
-    view.setCenter(center);
-    window.setView(view);
+    if (grain) window.draw(*grain);
+    window.setView(base);
+
+    if (bootFade > 0.f) drawBoot(window);
 }
 
-// Starfield + gradient + vignette. Time: O(stars)
-void Gui::drawBackground(sf::RenderWindow& window) {
-    drawGradient(window, {0.f, 0.f}, {LOGICAL_W, LOGICAL_H}, COL_BG_TOP, COL_BG_BOT);
+void Gui::drawAmbience(sf::RenderWindow& window) {
+    window.draw(vignette);
 
-    // twinkling stars
-    for (int i = 0; i < 90; i++) {
-        float tw = 0.35f + 0.65f * (0.5f + 0.5f * std::sin(animTime * 1.6f + stars[i].phase));
-        sf::CircleShape star(stars[i].size * 0.5f, 8);
-        star.setOrigin({stars[i].size * 0.5f, stars[i].size * 0.5f});
-        star.setPosition({stars[i].x, stars[i].y});
-        star.setFillColor(withAlpha(COL_CYAN, static_cast<unsigned>(80 + 150 * tw)));
-        window.draw(star);
+    // slow scan sweep across the map panel (faint)
+    float sweepT = std::fmod(animTime, 9.f);
+    if (sweepT < 2.2f && bootFade <= 0.f) {
+        float x = mapRect.position.x - 120.f + (mapRect.size.x + 240.f) * (sweepT / 2.2f);
+        for (int i = 0; i < 8; i++) {
+            float x0 = x + i * 14.f;
+            if (x0 < mapRect.position.x || x0 > mapRect.position.x + mapRect.size.x) continue;
+            sf::RectangleShape s({14.f, mapRect.size.y});
+            s.setPosition({x0, mapRect.position.y});
+            s.setFillColor(withA(COL_ACC, static_cast<unsigned>(10.f - i)));
+            window.draw(s);
+        }
     }
-
-    // vignette (four soft gradient strips at the edges)
-    drawGradient(window, {0.f, 0.f}, {LOGICAL_W, 120.f}, COL_BG_BOT, withAlpha(COL_BG_BOT, 0));
-    drawGradient(window, {0.f, LOGICAL_H - 160.f}, {LOGICAL_W, 160.f}, withAlpha(COL_BG_BOT, 0), COL_BG_BOT);
 }
 
-// Boot splash: title scales in over the starfield. Time: O(1)
 void Gui::drawBoot(sf::RenderWindow& window) {
-    float p = bootTime / 1.8f;
-    float scale = 0.4f + 0.6f * easeOut(p * 2.2f > 1.f ? 1.f : p * 2.2f);
+    float fade = bootFade * (bootTime < BOOT_LEN ? 1.f : bootFade);
+    auto bootAlpha = [&](float delay) {
+        return static_cast<unsigned>(255.f * clampf((bootTime - delay) / 0.55f, 0.f, 1.f) * fade);
+    };
+    // dim the world behind
+    sf::RectangleShape dim({LOGICAL_W, LOGICAL_H});
+    dim.setFillColor(sf::Color(10, 10, 12, static_cast<std::uint8_t>(225 * fade)));
+    window.draw(dim);
 
-    char title[16];
-    strcpy(title, "CYBERGUARD");
-    sf::Vector2f center = {LOGICAL_W * 0.5f, LOGICAL_H * 0.42f};
+    const float cx = LOGICAL_W * 0.5f;
 
-    // glowing underline that grows with the boot bar
-    drawGradient(window, {LOGICAL_W * 0.5f - 300.f * easeOut(p), LOGICAL_H * 0.58f},
-                 {600.f * easeOut(p), 3.f}, COL_CYAN, COL_TEAL);
-
-    sf::Text txt(fontBold, title, static_cast<unsigned>(88 * scale));
-    sf::FloatRect b = txt.getLocalBounds();
-    txt.setPosition({center.x - b.position.x - b.size.x * 0.5f,
-                     center.y - b.position.y - b.size.y * 0.5f});
-    float glowPulse = 5.f + 3.f * std::sin(bgPulse * 1.4f);
-    txt.setFillColor(withAlpha(COL_CYAN, 200));
-    txt.setOutlineColor(withAlpha(COL_CYAN, 120));
-    txt.setOutlineThickness(glowPulse);
-    window.draw(txt);
-    txt.setFillColor(COL_WHITE);
-    txt.setOutlineThickness(0.f);
-    window.draw(txt);
-
-    if (p > 0.35f) {
-        float sub = (p - 0.35f) / 0.4f;
-        if (sub > 1.f) sub = 1.f;
-        drawTextCentered(window, fontMed, "NETWORK DEFENSE CONSOLE", 18,
-                         withAlpha(COL_GOLD, static_cast<unsigned>(255 * sub)),
-                         {LOGICAL_W * 0.5f, LOGICAL_H * 0.58f + 30.f}, 2.2f);
-    }
-    if (p > 0.55f) {
-        float sub = (p - 0.55f) / 0.3f;
-        if (sub > 1.f) sub = 1.f;
-        drawTextCentered(window, fontReg, "T-LOADING CAPTURE...", 11,
-                         withAlpha(COL_TEXT_DIM, static_cast<unsigned>(230 * sub)),
-                         {LOGICAL_W * 0.5f, LOGICAL_H * 0.58f + 66.f}, 1.6f);
-    }
-}
-
-// Top chrome: glowing brand, floating title, live clock, status pill. O(1)
-void Gui::drawHeader(sf::RenderWindow& window) {
-    drawGradient(window, {0.f, 0.f}, {LOGICAL_W, 100.f}, COL_PANEL_HI, withAlpha(COL_BG_TOP, 200));
-    drawThickLine(window, {0.f, 99.f}, {LOGICAL_W, 99.f}, 2.f, withAlpha(COL_CYAN, 70));
-    // moving shimmer along the header edge
-    float sx = std::fmod(animTime * 220.f, LOGICAL_W + 420.f) - 210.f;
-    drawGradient(window, {sx, 97.f}, {210.f, 3.f}, withAlpha(COL_CYAN, 0), withAlpha(COL_CYAN, 190));
-    drawGradient(window, {sx + 210.f, 97.f}, {210.f, 3.f}, withAlpha(COL_CYAN, 190), withAlpha(COL_CYAN, 0));
-
-    // shield mark with pulsing halo
-    float halo = 4.f + 2.5f * std::sin(bgPulse * 1.2f);
-    sf::ConvexShape shield(5);
-    shield.setPoint(0, {0.f, 2.f});
-    shield.setPoint(1, {42.f, 2.f});
-    shield.setPoint(2, {42.f, 24.f});
-    shield.setPoint(3, {21.f, 50.f});
-    shield.setPoint(4, {0.f, 24.f});
-    shield.setPosition({30.f, 22.f});
-    shield.setFillColor(withAlpha(COL_CYAN, 36));
-    shield.setOutlineColor(COL_CYAN);
-    shield.setOutlineThickness(2.5f + halo * 0.25f);
-    window.draw(shield);
-    sf::CircleShape core(6.f + 1.2f * std::sin(bgPulse * 2.f), 16);
-    core.setOrigin({core.getRadius(), core.getRadius()});
-    core.setPosition({51.f, 47.f});
-    core.setFillColor(withAlpha(COL_CYAN, 220));
-    window.draw(core);
-
-    // floating brand title (wobble like the game logo)
-    float wobble = std::sin(titleFloat * 1.7f) * 4.f;
-    drawGlowText(window, fontBold, "CYBERGUARD", 40, COL_WHITE, {88.f + wobble, 18.f},
-                 withAlpha(COL_CYAN, 110), 7.f, 1.12f);
-    drawText(window, fontMed, "NETWORK DEFENSE CONSOLE", 12, COL_GOLD, {90.f, 70.f}, 2.4f);
-
-    // right cluster: clock, speed chip, status pill
-    char clockText[16];
-    formatClock(stats.simTime, clockText);
-    char clockLine[24];
-    sprintf(clockLine, "T+ %s", clockText);
-    drawGlowText(window, fontBold, clockLine, 26, COL_CYAN, {1218.f, 28.f},
-                 withAlpha(COL_CYAN, 70), 4.f);
-
-    // speed chip
-    sf::FloatRect speedRect({1372.f, 30.f}, {64.f, 34.f});
-    drawGradient(window, speedRect.position, speedRect.size, withAlpha(COL_TEAL, 60), withAlpha(COL_TEAL, 30));
-    char speedText[8];
-    sprintf(speedText, "x%d", 1 << stats.speedIndex);
-    drawTextCentered(window, fontBold, speedText, 15, COL_WHITE,
-                     {speedRect.position.x + speedRect.size.x * 0.5f,
-                      speedRect.position.y + speedRect.size.y * 0.5f});
-
-    // status pill with pulsing dot
-    sf::FloatRect pill({1452.f, 30.f}, {124.f, 34.f});
-    sf::Color pillColor = stats.streaming ? (stats.paused ? COL_GOLD : COL_GREEN) : COL_SLATE;
-    drawGradient(window, pill.position, pill.size, withAlpha(pillColor, 55), withAlpha(pillColor, 25));
-    sf::CircleShape dot(5.5f + 1.5f * std::sin(bgPulse * 2.4f), 14);
-    dot.setOrigin({dot.getRadius(), dot.getRadius()});
-    dot.setPosition({pill.position.x + 18.f, pill.position.y + 17.f});
-    dot.setFillColor(pillColor);
+    // shield mark
+    unsigned aShield = bootAlpha(0.05f);
+    float scale = lerpf(1.18f, 1.f, easeOutBack(clampf(bootTime / 0.7f, 0.f, 1.f)));
+    sf::Vector2f sc(cx, 268.f);
+    sf::Color shc = withA(COL_ACC, aShield);
+    float sw = 20.f * scale, sh = 24.f * scale;
+    sf::ConvexShape s;
+    s.setPointCount(6);
+    s.setPoint(0, {sc.x - sw, sc.y - sh});
+    s.setPoint(1, {sc.x + sw, sc.y - sh});
+    s.setPoint(2, {sc.x + sw, sc.y + sh * 0.35f});
+    s.setPoint(3, {sc.x,      sc.y + sh * 1.15f});
+    s.setPoint(4, {sc.x - sw, sc.y + sh * 0.35f});
+    s.setPoint(5, {sc.x - sw, sc.y - sh});
+    s.setFillColor(sf::Color::Transparent);
+    s.setOutlineColor(shc);
+    s.setOutlineThickness(2.4f);
+    window.draw(s);
+    sf::CircleShape dot(4.f * scale);
+    dot.setPosition({sc.x - 4.f * scale, sc.y - 6.f * scale});
+    dot.setFillColor(shc);
     window.draw(dot);
-    const char* pillText = !stats.streaming ? "COMPLETE" : (stats.paused ? "PAUSED" : "STREAMING");
-    drawText(window, fontBold, pillText, 12, COL_WHITE, {pill.position.x + 32.f, pill.position.y + 10.f}, 1.4f);
+
+    textAt(window, fontDisp, 40, "CyberGuard", withA(COL_TXT, bootAlpha(0.22f)), cx, 322.f, 'c');
+    textAt(window, fontReg, 10, "NETWORK DEFENSE CONSOLE",
+           withA(COL_FAINT, bootAlpha(0.38f)), cx, 380.f, 'c', 3.2f);
+
+    // progress bar + counter
+    unsigned aBar = bootAlpha(0.5f);
+    float prog = clampf(bootTime / (BOOT_LEN * 0.72f), 0.f, 1.f);
+    prog = smooth01(prog);
+    rrect(window, sf::FloatRect({cx - 150.f, 424.f}, {300.f, 3.f}), 1.5f,
+          withA(COL_LINE, aBar));
+    if (prog > 0.01f) {
+        rrect(window, sf::FloatRect({cx - 150.f, 424.f}, {300.f * prog, 3.f}), 1.5f,
+              withA(COL_ACC, aBar));
+        // shimmer streak on the fill
+        float sx = cx - 150.f + std::fmod(animTime * 160.f, 340.f) - 20.f;
+        if (sx > cx - 150.f && sx < cx - 150.f + 300.f * prog) {
+            rrect(window, sf::FloatRect({sx, 424.f}, {26.f, 3.f}), 1.5f,
+                  withA(COL_TXT, static_cast<unsigned>(aBar * 0.5f)));
+        }
+    }
+    char pct[8];
+    std::snprintf(pct, sizeof(pct), "%d%%", static_cast<int>(prog * 100.f));
+    textAt(window, fontMed, 10, pct, withA(COL_DIM, bootAlpha(0.55f)), cx, 442.f, 'c', 1.4f);
+
+    char meta[96];
+    std::snprintf(meta, sizeof(meta), "%d entries  ·  %d devices  ·  %d links  ·  4 rules",
+                  stats.logsTotal, graph->nodeCount(), graph->edgeCount());
+    textAt(window, fontReg, 9, meta, withA(COL_FAINT, bootAlpha(0.7f)), cx, 486.f, 'c', 1.8f);
+    textAt(window, fontReg, 8.5, "CLICK TO SKIP", withA(COL_FAINT, bootAlpha(0.9f)),
+           cx, 826.f, 'c', 2.6f);
 }
 
-// The network map: links with travelling packets, glowing devices, bursts.
-// Time: O(V + E)
+void Gui::drawHeader(sf::RenderWindow& window) {
+    // shield mark
+    sf::Color accA = COL_ACC;
+    sf::ConvexShape s;
+    s.setPointCount(6);
+    s.setPoint(0, {40.f, 24.f});
+    s.setPoint(1, {62.f, 24.f});
+    s.setPoint(2, {62.f, 50.f});
+    s.setPoint(3, {51.f, 64.f});
+    s.setPoint(4, {40.f, 50.f});
+    s.setPoint(5, {40.f, 24.f});
+    s.setFillColor(withA(COL_PANEL2, 255));
+    s.setOutlineColor(accA);
+    s.setOutlineThickness(1.8f);
+    window.draw(s);
+    sf::CircleShape dot(3.4f);
+    dot.setPosition({47.6f, 36.6f});
+    dot.setFillColor(accA);
+    window.draw(dot);
+
+    textAt(window, fontDisp, 21, "CyberGuard", COL_TXT, 76.f, 28.f, 'l');
+    thickLine(window, {214.f, 26.f}, {214.f, 62.f}, 1.f, COL_LINE2);
+    textAt(window, fontReg, 8.5, "NETWORK DEFENSE CONSOLE", COL_FAINT, 230.f, 42.f, 'l', 3.f);
+
+    // T+ clock
+    char clock[24];
+    int t = static_cast<int>(stats.simTime);
+    std::snprintf(clock, sizeof(clock), "T+ %02d:%02d:%02d", t / 3600, (t / 60) % 60, t % 60);
+    textAt(window, fontMed, 12, clock, COL_DIM, 1198.f, 38.f, 'r', 1.1f);
+
+    // speed segmented control (animated thumb)
+    rrect(window, sf::FloatRect({1244.f, 31.f}, {190.f, 26.f}), 7.f, COL_PANEL, COL_LINE, 1.f);
+    float tx = 1246.f + speedThumb * 48.f;
+    rrect(window, sf::FloatRect({tx, 33.f}, {46.f, 22.f}), 6.f, COL_PANEL2, COL_LINE2, 1.f);
+    static const char* speeds[4] = {"1x", "2x", "4x", "8x"};
+    for (int i = 0; i < 4; i++) {
+        bool active = (stats.speedIndex == i);
+        textMid(window, fontMed, 9.5, speeds[i], active ? COL_TXT : COL_FAINT,
+                1244.f + 23.f + i * 48.f, 44.f, 'c', 1.f);
+    }
+
+    // status badge with breathing dot
+    const char* stLabel = "STREAMING";
+    sf::Color stCol = COL_SAFE;
+    if (!stats.streaming && stats.logsDone >= stats.logsTotal && stats.logsTotal > 0) {
+        stLabel = "COMPLETE";
+        stCol = COL_QUAR;
+    } else if (stats.paused) {
+        stLabel = "PAUSED";
+        stCol = COL_SUSP;
+    }
+    float bw = 104.f;
+    rrect(window, sf::FloatRect({1576.f - bw, 26.f}, {bw, 24.f}), 7.f,
+          mix(stCol, COL_PANEL, 0.86f), mix(stCol, COL_PANEL, 0.55f), 1.f);
+    float breathe = 0.5f + 0.5f * std::sin(animTime * 3.1f);
+    float sr = 3.4f + breathe * 1.1f;
+    sf::CircleShape sdot(sr);
+    sdot.setPosition({1576.f - bw + 11.f - sr, 38.f - sr});
+    sdot.setFillColor(withA(mix(stCol, COL_TXT, 0.25f), 255));
+    window.draw(sdot);
+    textMid(window, fontMed, 9, stLabel, mix(stCol, COL_TXT, 0.3f),
+            1576.f - bw + 26.f, 38.f, 'l', 1.1f);
+
+    // hairline + travelling highlight
+    thickLine(window, {0.f, 88.5f}, {LOGICAL_W, 88.5f}, 1.f, COL_LINE);
+    float sweepX = std::fmod(animTime * 170.f, LOGICAL_W + 300.f) - 150.f;
+    for (int i = 0; i < 12; i++) {
+        float x0 = sweepX + i * 13.f;
+        sf::RectangleShape seg({13.f, 1.4f});
+        seg.setPosition({x0, 88.f});
+        seg.setFillColor(withA(COL_TXT, static_cast<unsigned>(13 - i)));
+        window.draw(seg);
+    }
+}
+
 void Gui::drawMap(sf::RenderWindow& window) {
-    drawPanel(window, mapRect, COL_TEAL);
+    panel(window, mapRect);
+    const float mx = mapRect.position.x, my = mapRect.position.y;
+    const float mw = mapRect.size.x, mh = mapRect.size.y;
 
-    drawGlowText(window, fontBold, "NETWORK TOPOLOGY", 20, COL_WHITE,
-                 {mapRect.position.x + 22.f, mapRect.position.y + 14.f},
-                 withAlpha(COL_TEAL, 80), 4.f, 1.15f);
+    textAt(window, fontDispMed, 15, "Network topology", COL_TXT, mx + 20.f, my + 16.f, 'l');
     char meta[64];
-    sprintf(meta, "%d DEVICES / %d LINKS", graph->nodeCount(), graph->edgeCount());
-    drawTextRight(window, fontReg, meta, 12, COL_TEXT_DIM,
-                  mapRect.position.x + mapRect.size.x - 22.f, mapRect.position.y + 22.f, 1.2f);
+    std::snprintf(meta, sizeof(meta), "%d DEVICES  ·  %d LINKS", graph->nodeCount(), graph->edgeCount());
+    textAt(window, fontReg, 8.5, meta, COL_FAINT, mx + mw - 20.f, my + 18.f, 'r', 1.6f);
+    textAt(window, fontReg, 8.5, stats.paused ? "LIVE GRAPH · PAUSED" : "LIVE GRAPH",
+           stats.paused ? COL_SUSP : COL_SAFE, mx + mw - 20.f, my + 34.f, 'r', 1.6f);
 
-    const int n = graph->nodeCount();
+    // dot grid (parallax follows the mouse)
+    sf::Vector2f par = mouseParallax;
+    for (float gy = my + 66.f; gy < my + mh - 44.f; gy += 22.f) {
+        for (float gx = mx + 22.f; gx < mx + mw - 18.f; gx += 22.f) {
+            sf::RectangleShape d({1.6f, 1.6f});
+            d.setPosition({gx + par.x, gy + par.y});
+            d.setFillColor(withA(COL_LINE2, 120));
+            window.draw(d);
+        }
+    }
 
-    // links (drawn once per undirected edge)
-    for (int u = 0; u < n; u++) {
-        for (const LinkedList<Edge>::Node* p = graph->neighbors(u).head();
-             p != nullptr; p = p->next) {
-            int v = p->data.to;
-            if (v <= u) continue;
-            sf::Vector2f a = nodePos[u];
-            sf::Vector2f b = nodePos[v];
-            drawThickLine(window, a, b, 3.f, withAlpha(COL_EDGE, 170));
+    // ---------------- links: hairline + flow dots + weight chips
+    for (int i = 0; i < graph->nodeCount(); i++) {
+        for (const LinkedList<Edge>::Node* p = graph->neighbors(i).head(); p; p = p->next) {
+            int j = p->data.to;
+            if (j < i) continue;                       // draw each undirected edge once
+            sf::Vector2f a = nodePos[i], b = nodePos[j];
+            sf::Vector2f d = b - a;
+            float len = std::sqrt(d.x * d.x + d.y * d.y);
+            if (len < 1.f) continue;
+            sf::Vector2f u(d.x / len, d.y / len);
+            sf::Vector2f a2(a.x + u.x * 34.f, a.y + u.y * 34.f);
+            sf::Vector2f b2(b.x - u.x * 34.f, b.y - u.y * 34.f);
 
-            // risk weight on the link (small gold chip)
+            bool cut = (graph->node(i).status == STATUS_QUARANTINED) ||
+                       (graph->node(j).status == STATUS_QUARANTINED);
+            if (cut) {
+                dashedLine(window, a2, b2, 1.2f, withA(COL_QUAR, 130), 5.f, 5.f,
+                           std::fmod(animTime * 8.f, 10.f));
+            } else {
+                thickLine(window, a2, b2, 1.2f, COL_LINE2);
+                // two flowing dots per link
+                for (int k = 0; k < 2; k++) {
+                    float t = std::fmod(animTime * (0.12f + 0.05f * k) + k * 0.5f + i * 0.13f, 1.f);
+                    float px = a2.x + (b2.x - a2.x) * t;
+                    float py = a2.y + (b2.y - a2.y) * t;
+                    float edgeFade = smooth01(clampf(t / 0.12f, 0.f, 1.f)) *
+                                     smooth01(clampf((1.f - t) / 0.12f, 0.f, 1.f));
+                    sf::CircleShape dot(2.1f);
+                    dot.setPosition({px - 2.1f, py - 2.1f});
+                    dot.setFillColor(withA(COL_ACC, static_cast<unsigned>(170.f * edgeFade)));
+                    window.draw(dot);
+                }
+            }
+            // weight chip at midpoint
             char wtxt[8];
-            sprintf(wtxt, "%d", p->data.weight);
-            sf::Vector2f mid = lerp2f(a, b, 0.5f);
-            drawTextCentered(window, fontBold, wtxt, 11, COL_GOLD, {mid.x, mid.y - 14.f});
+            std::snprintf(wtxt, sizeof(wtxt), "%d", p->data.weight);
+            chip(window, fontReg, (a2.x + b2.x) * 0.5f, (a2.y + b2.y) * 0.5f - 7.f,
+                 wtxt, COL_DIM, COL_PANEL, COL_LINE, 8.f, 5.5f);
         }
     }
 
-    // travelling packets with trails (the network feels alive)
-    for (int i = 0; i < packetCount; i++) {
-        if (packets[i].from >= n || packets[i].to >= n) continue;
-        sf::Vector2f a = nodePos[packets[i].from];
-        sf::Vector2f b = nodePos[packets[i].to];
-        for (int trail = 0; trail < 3; trail++) {
-            float tt = packets[i].t - trail * 0.05f;
-            if (tt < 0.f) continue;
-            sf::Vector2f pos = lerp2f(a, b, tt);
-            sf::CircleShape dot(3.6f - trail * 1.1f, 10);
-            dot.setOrigin({dot.getRadius(), dot.getRadius()});
-            dot.setPosition(pos);
-            dot.setFillColor(withAlpha(COL_CYAN, 220 - trail * 70));
-            window.draw(dot);
-        }
-    }
-
-    // blast radius halos (BFS result)
-    if (hasAnalysis) {
-        for (int i = 0; i < analysis.reachCount; i++) {
-            int id = analysis.reach[i];
-            if (id < 0 || id >= n) continue;
-            float r = 40.f + 3.f * std::sin(bgPulse * 1.4f + id);
-            sf::CircleShape halo(r, 26);
-            halo.setOrigin({r, r});
-            halo.setPosition(nodePos[id]);
-            halo.setFillColor(withAlpha(COL_CYAN, 26));
-            window.draw(halo);
-        }
-        if (analysis.source >= 0 && analysis.source < n) {
-            float r = 46.f + 4.f * std::sin(bgPulse * 1.8f);
-            sf::CircleShape halo(r, 26);
-            halo.setOrigin({r, r});
-            halo.setPosition(nodePos[analysis.source]);
-            halo.setFillColor(withAlpha(analysisIncident ? COL_RED : COL_CYAN, 40));
-            window.draw(halo);
-        }
-    }
-
-    // cheapest path to the critical asset, glowing gold with flowing dashes
+    // ---------------- Dijkstra path (amber, animated)
     if (hasAnalysis && analysis.pathLen > 1) {
-        for (int i = 0; i + 1 < analysis.pathLen; i++) {
-            int u = analysis.path[i];
-            int v = analysis.path[i + 1];
-            if (u < 0 || u >= n || v < 0 || v >= n) continue;
-            sf::Vector2f a = nodePos[u];
-            sf::Vector2f b = nodePos[v];
-            drawThickLine(window, a, b, 8.f, withAlpha(COL_GOLD, 46));   // glow
-            drawThickLine(window, a, b, 3.5f, withAlpha(COL_GOLD, 200));
-
-            float len = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
-            float phase = std::fmod(animTime * 90.f, 26.f);
-            for (float s = -phase; s < len; s += 26.f) {
-                float s0 = (s < 0.f) ? 0.f : s;
-                float s1 = s + 13.f;
-                if (s1 > len) s1 = len;
-                if (s1 > s0)
-                    drawThickLine(window, lerp2f(a, b, s0 / len), lerp2f(a, b, s1 / len),
-                                  2.5f, COL_WHITE);
+        // glow underlay
+        for (int k = 0; k + 1 < analysis.pathLen; k++) {
+            sf::Vector2f a = nodePos[analysis.path[k]], b = nodePos[analysis.path[k + 1]];
+            thickLine(window, a, b, 5.5f, withA(COL_PATH, 34));
+        }
+        for (int k = 0; k + 1 < analysis.pathLen; k++) {
+            sf::Vector2f a = nodePos[analysis.path[k]], b = nodePos[analysis.path[k + 1]];
+            sf::Vector2f d = b - a;
+            float len = std::sqrt(d.x * d.x + d.y * d.y);
+            if (len < 1.f) continue;
+            sf::Vector2f u(d.x / len, d.y / len);
+            sf::Vector2f a2(a.x + u.x * 30.f, a.y + u.y * 30.f);
+            sf::Vector2f b2(b.x - u.x * 30.f, b.y - u.y * 30.f);
+            dashedLine(window, a2, b2, 2.2f, COL_PATH, 9.f, 7.f,
+                       std::fmod(animTime * 42.f, 16.f));
+            // chevrons riding the segment
+            for (float ct = 0.3f; ct <= 0.75f; ct += 0.45f) {
+                sf::Vector2f cp(a2.x + (b2.x - a2.x) * ct, a2.y + (b2.y - a2.y) * ct);
+                chevron(window, cp, u, 8.f, withA(COL_PATH, 210));
             }
         }
-    }
-
-    // hop badges
-    if (hasAnalysis) {
-        for (int i = 0; i < analysis.reachCount; i++) {
-            int id = analysis.reach[i];
-            if (id < 0 || id >= n) continue;
-            sf::FloatRect chip({nodePos[id].x + 26.f, nodePos[id].y - 42.f}, {26.f, 19.f});
-            drawGradient(window, chip.position, chip.size, withAlpha(COL_CYAN, 190), withAlpha(COL_TEAL, 150));
-            char hop[8];
-            sprintf(hop, "%d", analysis.hops[i]);
-            drawTextCentered(window, fontBold, hop, 11, COL_INK,
-                             {chip.position.x + chip.size.x * 0.5f,
-                              chip.position.y + chip.size.y * 0.5f});
+        // summary chip near the path midpoint
+        int midSeg = analysis.pathLen / 2;
+        if (midSeg > 0 && midSeg < analysis.pathLen) {
+            sf::Vector2f a = nodePos[analysis.path[midSeg - 1]];
+            sf::Vector2f b = nodePos[analysis.path[midSeg]];
+            char ltxt[40];
+            std::snprintf(ltxt, sizeof(ltxt), "%d / %d HOPS", analysis.pathCost, analysis.pathLen - 1);
+            chip(window, fontMed, (a.x + b.x) * 0.5f + 14.f, (a.y + b.y) * 0.5f - 26.f,
+                 ltxt, COL_PATH, withA(COL_PATH, 26), withA(COL_PATH, 120), 8.5f, 8.f);
         }
     }
 
-    // devices
-    for (int i = 0; i < n; i++) {
+    // ---------------- nodes
+    for (int i = 0; i < graph->nodeCount(); i++) {
         const DeviceInfo& dev = graph->node(i);
-        int status = dev.status;
         sf::Vector2f pos = nodePos[i];
-        sf::Color sColor = statusColor(status);
+        sf::Color stCol = statusColor(dev.status);
 
-        // breathing outer glow for devices under stress
-        float speed = (status == STATUS_INFECTED) ? 3.2f : 1.8f;
-        if (status == STATUS_INFECTED || status == STATUS_SUSPICIOUS) {
-            float pulse = 0.5f + 0.5f * std::sin(animTime * speed + i * 0.7f);
-            float r = 36.f + 7.f * pulse;
-            sf::CircleShape glow(r, 26);
-            glow.setOrigin({r, r});
-            glow.setPosition(pos);
-            glow.setFillColor(withAlpha(sColor, static_cast<unsigned>(30 + 55 * pulse)));
-            window.draw(glow);
-        } else {
-            float r = 36.f;
-            sf::CircleShape glow(r, 26);
-            glow.setOrigin({r, r});
-            glow.setPosition(pos);
-            glow.setFillColor(withAlpha(sColor, 24));
-            window.draw(glow);
+        // blast-reach rings (breathing dashed circles)
+        if (hasAnalysis) {
+            bool inReach = false;
+            for (int k = 0; k < analysis.reachCount; k++) {
+                if (analysis.reach[k] == i) { inReach = true; break; }
+            }
+            bool isSource = (analysis.source == i);
+            if (inReach || isSource) {
+                sf::Color ringCol = analysisIncident ? COL_INF : COL_ACC;
+                float breath = 1.4f * std::sin(animTime * 2.3f + i * 0.7f);
+                dashedCircle(window, pos, 36.f + breath, withA(ringCol, 84), 1.3f, 0.62f,
+                             animTime * 0.22f + i);
+                if (isSource)
+                    dashedCircle(window, pos, 46.f + breath, withA(ringCol, 46), 1.f, 0.5f,
+                                 -animTime * 0.18f);
+            }
         }
-
-        // disc + thick status ring
-        sf::CircleShape body(28.f, 30);
-        body.setOrigin({28.f, 28.f});
-        body.setPosition(pos);
-        body.setFillColor(COL_BG_TOP);
-        body.setOutlineColor(status == STATUS_QUARANTINED ? withAlpha(sColor, 150) : sColor);
-        body.setOutlineThickness(4.f);
-        window.draw(body);
-
-        // quarantined: hatch it out
-        if (status == STATUS_QUARANTINED) {
-            drawThickLine(window, {pos.x - 15.f, pos.y - 15.f}, {pos.x + 15.f, pos.y + 15.f}, 3.f, withAlpha(COL_SLATE, 220));
-            drawThickLine(window, {pos.x + 15.f, pos.y - 15.f}, {pos.x - 15.f, pos.y + 15.f}, 3.f, withAlpha(COL_SLATE, 220));
-        }
-
-        // critical asset marker (pulsing gold diamond above)
-        if (dev.critical) {
-            float bob = 3.f * std::sin(animTime * 2.4f + i);
-            sf::ConvexShape diamond(4);
-            diamond.setPoint(0, {0.f, -9.f});
-            diamond.setPoint(1, {9.f, 0.f});
-            diamond.setPoint(2, {0.f, 9.f});
-            diamond.setPoint(3, {-9.f, 0.f});
-            diamond.setPosition({pos.x, pos.y - 48.f + bob});
-            diamond.setFillColor(COL_GOLD);
-            diamond.setOutlineColor(withAlpha(COL_GOLD, 90));
-            diamond.setOutlineThickness(4.f);
-            window.draw(diamond);
-        }
-
-        // alert flash: expanding ring in the severity colour
-        if (nodeFlash[i] > 0.f) {
-            float f = nodeFlash[i];
-            float r = 28.f + 60.f * (1.f - f);
-            sf::CircleShape flash(r, 26);
-            flash.setOrigin({r, r});
-            flash.setPosition(pos);
-            flash.setFillColor(sf::Color::Transparent);
-            flash.setOutlineColor(withAlpha(nodeFlashColor[i], static_cast<unsigned>(200 * f)));
-            flash.setOutlineThickness(3.f);
-            window.draw(flash);
-        }
-
-        // hover / selection
-        if (hoveredNode == i && selectedNode != i) {
-            sf::CircleShape hover(34.f, 26);
-            hover.setOrigin({34.f, 34.f});
-            hover.setPosition(pos);
-            hover.setFillColor(sf::Color::Transparent);
-            hover.setOutlineColor(withAlpha(COL_WHITE, 150));
-            hover.setOutlineThickness(2.f);
-            window.draw(hover);
-        }
+        // selection ring (rotating)
         if (selectedNode == i) {
-            const float c = 42.f;
-            const float o = 38.f;
-            sf::Color bc = COL_CYAN;
-            float glow = 6.f;
-            drawThickLine(window, {pos.x - o, pos.y - o + c}, {pos.x - o, pos.y - o}, glow, withAlpha(bc, 70));
-            drawThickLine(window, {pos.x - o, pos.y - o}, {pos.x - o + c, pos.y - o}, glow, withAlpha(bc, 70));
-            drawThickLine(window, {pos.x + o - c, pos.y - o}, {pos.x + o, pos.y - o}, glow, withAlpha(bc, 70));
-            drawThickLine(window, {pos.x + o, pos.y - o}, {pos.x + o, pos.y - o + c}, glow, withAlpha(bc, 70));
-            drawThickLine(window, {pos.x - o, pos.y + o - c}, {pos.x - o, pos.y + o}, glow, withAlpha(bc, 70));
-            drawThickLine(window, {pos.x - o, pos.y + o}, {pos.x - o + c, pos.y + o}, glow, withAlpha(bc, 70));
-            drawThickLine(window, {pos.x + o - c, pos.y + o}, {pos.x + o, pos.y + o}, glow, withAlpha(bc, 70));
-            drawThickLine(window, {pos.x + o, pos.y + o - c}, {pos.x + o, pos.y + o}, glow, withAlpha(bc, 70));
+            dashedCircle(window, pos, 42.f, withA(COL_ACC, 150), 1.6f, 0.58f, animTime * 0.9f);
+        }
+        // pulse ring from an alert
+        if (nodePulse[i] > 0.f) {
+            float t = nodePulse[i] / 1.2f;
+            sf::CircleShape ring(30.f + 40.f * easeOutCubic(t));
+            ring.setPosition({pos.x - ring.getRadius(), pos.y - ring.getRadius()});
+            ring.setFillColor(sf::Color::Transparent);
+            ring.setOutlineColor(withA(nodePulseCol[i], static_cast<unsigned>(130.f * (1.f - t))));
+            ring.setOutlineThickness(1.8f);
+            window.draw(ring);
         }
 
-        // id in the disc, name + ip under it
-        char idText[8];
-        sprintf(idText, "%d", i);
-        drawGlowCentered(window, fontBold, idText, 18, sColor, {pos.x, pos.y - 1.f},
-                         withAlpha(sColor, 70), 3.f);
-        sf::Color nameColor = (status == STATUS_QUARANTINED) ? COL_TEXT_DIM : COL_WHITE;
-        drawGlowCentered(window, fontBold, dev.name, 13, nameColor, {pos.x, pos.y + 40.f},
-                         withAlpha(COL_BG_BOT, 200), 3.f);
-        char ipText[16];
-        ipToString(dev.ip, ipText);
-        drawTextCentered(window, fontReg, ipText, 11, COL_TEXT_DIM, {pos.x, pos.y + 57.f});
-    }
+        // contact shadow + tile
+        sf::CircleShape shadow(30.f);
+        shadow.setPosition({pos.x - 30.f, pos.y - 22.f});
+        shadow.setScale({1.f, 0.42f});
+        shadow.setFillColor(sf::Color(0, 0, 0, 60));
+        window.draw(shadow);
 
-    // legend
-    {
-        float lx = mapRect.position.x + 22.f;
-        float ly = mapRect.position.y + mapRect.size.y - 30.f;
-        struct LegendItem { sf::Color color; const char* text; bool diamond; };
-        const LegendItem items[6] = {
-            {COL_GREEN, "SAFE",        false},
-            {COL_GOLD,  "SUSPICIOUS",  false},
-            {COL_RED,   "INFECTED",    false},
-            {COL_SLATE, "QUARANTINED", false},
-            {COL_GOLD,  "CRITICAL ASSET", true},
-            {COL_EDGE,  "LINK (RISK)", false},
-        };
-        for (int i = 0; i < 6; i++) {
-            float x = lx + i * 158.f;
-            if (items[i].diamond) {
-                sf::ConvexShape d(4);
-                d.setPoint(0, {0.f, -6.f});
-                d.setPoint(1, {6.f, 0.f});
-                d.setPoint(2, {0.f, 6.f});
-                d.setPoint(3, {-6.f, 0.f});
-                d.setPosition({x + 6.f, ly + 7.f});
-                d.setFillColor(items[i].color);
-                window.draw(d);
-            } else {
-                sf::CircleShape dot(6.f, 12);
-                dot.setOrigin({6.f, 6.f});
-                dot.setPosition({x + 6.f, ly + 7.f});
-                dot.setFillColor(items[i].color);
-                window.draw(dot);
+        bool hover = (hoveredNode == i);
+        sf::Color tileFill = hover ? mix(COL_PANEL2, COL_TXT, 0.05f) : COL_PANEL2;
+        rrect(window, sf::FloatRect({pos.x - 26.f, pos.y - 26.f}, {52.f, 52.f}), 12.f,
+              tileFill, hover ? mix(COL_LINE2, COL_TXT, 0.18f) : COL_LINE2,
+              (selectedNode == i) ? 1.8f : 1.1f);
+
+        drawGlyph(window, pos, glyphFor(dev.name),
+                  hover ? mix(stCol, COL_TXT, 0.25f) : stCol);
+
+        // status dot (breathing)
+        float breathe = 0.5f + 0.5f * std::sin(animTime * 2.6f + i * 1.3f);
+        sf::CircleShape sd(3.f + breathe * 0.8f);
+        sd.setPosition({pos.x + 26.f - 11.f - 3.f - breathe * 0.8f,
+                        pos.y - 26.f + 8.f - 3.f - breathe * 0.8f});
+        sd.setFillColor(stCol);
+        window.draw(sd);
+
+        // hop badge (BFS distance) + CRIT chip, popping in
+        if (hasAnalysis) {
+            for (int k = 0; k < analysis.reachCount; k++) {
+                if (analysis.reach[k] != i) continue;
+                char h[8];
+                std::snprintf(h, sizeof(h), "H%d", analysis.hops[k]);
+                float pop = easeOutBack(analysisAnim);
+                chip(window, fontMed, pos.x + 30.f, pos.y - 34.f - (1.f - pop) * 8.f, h,
+                     mix(COL_ACC, COL_TXT, 0.25f), withA(COL_ACC, 30), withA(COL_ACC, 90),
+                     8.f, 6.5f);
             }
-            drawText(window, fontMed, items[i].text, 10, COL_TEXT_DIM, {x + 20.f, ly}, 1.2f);
         }
-    }
-}
-
-// Alert feed: glowing priority chips + animated rows. Time: O(RECENT_ALERTS)
-void Gui::drawAlertPanel(sf::RenderWindow& window) {
-    drawPanel(window, alertRect, COL_RED);
-
-    drawGlowText(window, fontBold, "ALERT FEED", 20, COL_WHITE,
-                 {alertRect.position.x + 22.f, alertRect.position.y + 14.f},
-                 withAlpha(COL_RED, 80), 4.f, 1.15f);
-    char count[24];
-    sprintf(count, "%d RAISED", stats.alertCount);
-    // count badge glows red while under attack
-    sf::FloatRect badge({alertRect.position.x + alertRect.size.x - 118.f, alertRect.position.y + 14.f}, {96.f, 26.f});
-    sf::Color badgeCol = stats.alertCount > 0 ? COL_RED : COL_EDGE;
-    float badgePulse = stats.alertCount > 0 ? (0.5f + 0.5f * std::sin(bgPulse * 2.2f)) : 0.f;
-    drawGradient(window, badge.position, badge.size,
-                 withAlpha(badgeCol, static_cast<unsigned>(70 + 50 * badgePulse)),
-                 withAlpha(badgeCol, 35));
-    drawTextCentered(window, fontBold, count, 11, COL_WHITE,
-                     {badge.position.x + badge.size.x * 0.5f,
-                      badge.position.y + badge.size.y * 0.5f}, 1.1f);
-
-    // threat queue chips (priority MinHeap top)
-    drawText(window, fontMed, "THREAT QUEUE", 10, COL_GOLD,
-             {alertRect.position.x + 22.f, alertRect.position.y + 52.f}, 1.6f);
-    for (int i = 0; i < priorityCount; i++) {
-        float x = alertRect.position.x + 22.f + i * 168.f;
-        sf::FloatRect chip({x, alertRect.position.y + 68.f}, {158.f, 28.f});
-        sf::Color sc = severityColor(priorityTop[i].severity);
-        float glow = 0.5f + 0.5f * std::sin(bgPulse * 2.6f + i * 1.1f);
-        drawGradient(window, chip.position, chip.size,
-                     withAlpha(sc, static_cast<unsigned>(60 + 50 * glow)), withAlpha(sc, 28));
-        sf::CircleShape dot(4.5f, 12);
-        dot.setOrigin({4.5f, 4.5f});
-        dot.setPosition({chip.position.x + 13.f, chip.position.y + 14.f});
-        dot.setFillColor(COL_WHITE);
-        window.draw(dot);
-        char ipText[16];
-        ipToString(priorityTop[i].srcIP, ipText);
-        drawText(window, fontBold, ipText, 11, COL_WHITE, {chip.position.x + 24.f, chip.position.y + 8.f});
-    }
-
-    // feed rows (newest first, slide-in)
-    for (int i = 0; i < feedCount; i++) {
-        float slide = (1.f - easeOut(feedAnim[i])) * 60.f;
-        float y = alertRect.position.y + 108.f + i * 36.f;
-        sf::FloatRect row({alertRect.position.x + 18.f + slide, y}, {alertRect.size.x - 36.f, 32.f});
-        feedRow[i] = row;
-
-        bool hot = row.contains(mousePos);
-        sf::Color bg = hot ? withAlpha(COL_WHITE, 22) : withAlpha(COL_WHITE, 10);
-        drawGradient(window, row.position, row.size, withAlpha(bg, 26), withAlpha(bg, 14));
-
-        sf::Color sc = severityColor(feed[i].severity);
-        drawThickLine(window, {row.position.x + 1.5f, row.position.y + 3.f},
-                             {row.position.x + 1.5f, row.position.y + row.size.y - 3.f}, 4.f, sc);
-
-        // severity badge: bright fill, dark text (game-menu style)
-        sf::FloatRect sevChip({row.position.x + 12.f, row.position.y + 6.f}, {74.f, 20.f});
-        drawGradient(window, sevChip.position, sevChip.size, sc, withAlpha(sc, 180));
-        drawTextCentered(window, fontBold, severityShort(feed[i].severity), 9, COL_INK,
-                         {sevChip.position.x + sevChip.size.x * 0.5f,
-                          sevChip.position.y + sevChip.size.y * 0.5f}, 1.1f);
-
-        drawText(window, fontBold, alertTypeName(feed[i].type), 11, COL_WHITE,
-                 {row.position.x + 96.f, row.position.y + 10.f}, 1.1f);
-
-        char ipText[16];
-        ipToString(feed[i].srcIP, ipText);
-        drawText(window, fontReg, ipText, 12, withAlpha(COL_CYAN, 235), {row.position.x + 186.f, row.position.y + 9.f});
-
-        char target[40];
-        if (feed[i].targetNode >= 0 && feed[i].targetNode < graph->nodeCount())
-            sprintf(target, "> %s", graph->node(feed[i].targetNode).name);
-        else
-            sprintf(target, "> unknown");
-        drawText(window, fontReg, target, 11, COL_TEXT_DIM, {row.position.x + 306.f, row.position.y + 10.f});
-
-        char tText[16];
-        sprintf(tText, "t=%d", feed[i].time);
-        drawTextRight(window, fontReg, tText, 10, COL_TEXT_DIM,
-                      row.position.x + row.size.x - 12.f, row.position.y + 10.f);
-    }
-
-    if (feedCount == 0) {
-        float blink = 0.4f + 0.6f * (0.5f + 0.5f * std::sin(bgPulse * 1.6f));
-        drawText(window, fontMed, "SCANNING CAPTURE FOR ALERTS...", 13,
-                 withAlpha(COL_CYAN, static_cast<unsigned>(220 * blink)),
-                 {alertRect.position.x + 22.f, alertRect.position.y + 130.f}, 1.4f);
-    }
-}
-
-// Inspector: selected device + live impact assessment. Time: O(V)
-void Gui::drawInspector(sf::RenderWindow& window) {
-    drawPanel(window, inspectRect, COL_CYAN);
-
-    drawGlowText(window, fontBold, "INSPECTOR", 20, COL_WHITE,
-                 {inspectRect.position.x + 22.f, inspectRect.position.y + 14.f},
-                 withAlpha(COL_CYAN, 80), 4.f, 1.15f);
-
-    float x = inspectRect.position.x + 22.f;
-    float y = inspectRect.position.y + 52.f;
-
-    if (selectedNode >= 0 && selectedNode < graph->nodeCount()) {
-        const DeviceInfo& dev = graph->node(selectedNode);
-        sf::Color sc = statusColor(dev.status);
-
-        drawGlowText(window, fontBold, dev.name, 26, COL_WHITE, {x, y},
-                     withAlpha(sc, 90), 5.f);
-
-        // status badge (bright fill, dark text)
-        sf::Color bcol = sc;
-        sf::FloatRect pill({inspectRect.position.x + inspectRect.size.x - 158.f, y + 2.f}, {136.f, 28.f});
-        drawGradient(window, pill.position, pill.size, bcol, withAlpha(bcol, 190));
-        drawTextCentered(window, fontBold, statusName(dev.status), 11, COL_INK,
-                         {pill.position.x + pill.size.x * 0.5f,
-                          pill.position.y + pill.size.y * 0.5f}, 1.15f);
-
-        char line[128];
-        char ipText[16];
-        ipToString(dev.ip, ipText);
-        sprintf(line, "ID %d   IP %s   LINKS %d   %s",
-                selectedNode, ipText, graph->neighbors(selectedNode).size(),
-                dev.critical ? "CRITICAL ASSET" : "STANDARD DEVICE");
-        drawText(window, fontMed, line, 12,
-                 dev.critical ? COL_GOLD : COL_TEXT_DIM, {x, y + 38.f});
-
-        if (hasAnalysis && analysis.source == selectedNode) {
-            char impact[128];
-            sprintf(impact, "%s - BLAST RADIUS %d NODES",
-                    analysisIncident ? "ACTIVE INCIDENT" : "IMPACT ASSESSMENT",
-                    analysis.reachCount);
-            drawGlowText(window, fontBold, impact, 13,
-                         analysisIncident ? COL_RED : COL_CYAN, {x, y + 66.f},
-                         withAlpha(analysisIncident ? COL_RED : COL_CYAN, 70), 3.f, 1.1f);
-
-            char path[140];
-            if (analysis.criticalNode >= 0) {
-                sprintf(path, "PATH TO %s - %d HOPS - RISK COST %d - AT RISK: %s",
-                        graph->node(analysis.criticalNode).name,
-                        analysis.pathLen - 1, analysis.pathCost,
-                        analysis.criticalReachable ? "YES" : "CONTAINED");
-                drawText(window, fontReg, path, 11, COL_GOLD, {x, y + 92.f});
-            } else {
-                sprintf(path, "NO CRITICAL ASSET REACHABLE - CONTAINED");
-                drawText(window, fontBold, path, 12, COL_GREEN, {x, y + 92.f});
-            }
-        } else {
-            drawText(window, fontReg, "QUARANTINE ISOLATES THIS DEVICE FROM THE GRAPH.",
-                     11, COL_TEXT_DIM, {x, y + 66.f});
-        }
-    } else {
-        drawText(window, fontBold, "NO DEVICE SELECTED", 18, COL_TEXT_DIM, {x, y + 2.f});
-
-        int safe = 0, susp = 0, inf = 0, quar = 0, crit = 0;
-        for (int i = 0; i < graph->nodeCount(); i++) {
-            switch (graph->getStatus(i)) {
-                case STATUS_SAFE: safe++; break;
-                case STATUS_SUSPICIOUS: susp++; break;
-                case STATUS_INFECTED: inf++; break;
-                case STATUS_QUARANTINED: quar++; break;
-            }
-            if (graph->node(i).critical) crit++;
+        if (dev.critical) {
+            chip(window, fontMed, pos.x - 30.f, pos.y - 34.f, "CRIT",
+                 COL_PATH, withA(COL_PATH, 26), withA(COL_PATH, 110), 8.f, 6.5f, false);
         }
 
-        // big status numbers (scoreboard style)
-        struct StatCell { int v; sf::Color c; const char* cap; };
-        const StatCell cells[4] = {
-            {safe,  COL_GREEN, "SAFE"},
-            {susp,  COL_GOLD,  "SUSP"},
-            {inf,   COL_RED,   "INF"},
-            {quar,  COL_SLATE, "QUAR"},
-        };
-        float cx = x;
-        for (int i = 0; i < 4; i++) {
-            char num[8];
-            sprintf(num, "%d", cells[i].v);
-            drawGlowText(window, fontBold, num, 30, cells[i].c, {cx, y + 42.f},
-                         withAlpha(cells[i].c, 60), 4.f);
-            drawText(window, fontMed, cells[i].cap, 10, COL_TEXT_DIM, {cx + 2.f, y + 82.f}, 1.4f);
-            cx += 118.f;
-        }
-
-        char line[128];
-        sprintf(line, "%d DEVICES  %d LINKS  %d CRITICAL  BLACKLIST %d",
-                graph->nodeCount(), graph->edgeCount(), crit, stats.blacklistCount);
-        drawText(window, fontReg, line, 11, COL_TEXT_DIM, {x, y + 112.f});
-    }
-}
-
-// Footer: glowing buttons, progress bar, hints. Time: O(1)
-void Gui::drawFooter(sf::RenderWindow& window) {
-    drawPanel(window, footerRect, COL_EDGE);
-
-    // status line
-    char clockText[16];
-    formatClock(stats.simTime, clockText);
-    const char* mode = !stats.streaming ? "CAPTURE COMPLETE" : (stats.paused ? "PAUSED" : "STREAMING");
-    char status[128];
-    sprintf(status, "%s   T+ %s   ENTRIES %d/%d   ALERTS %d",
-            mode, clockText, stats.logsDone, stats.logsTotal, stats.alertCount);
-    drawGlowText(window, fontBold, status, 14, COL_WHITE,
-                 {footerRect.position.x + 28.f, footerRect.position.y + 16.f},
-                 withAlpha(COL_CYAN, 50), 3.f, 1.1f);
-
-    // progress bar (glowing fill)
-    sf::FloatRect bar({footerRect.position.x + 28.f, footerRect.position.y + 52.f}, {560.f, 10.f});
-    drawGradient(window, bar.position, bar.size, withAlpha(COL_WHITE, 16), withAlpha(COL_WHITE, 8));
-    float frac = (stats.logsTotal > 0) ? static_cast<float>(stats.logsDone) / stats.logsTotal : 0.f;
-    if (frac > 1.f) frac = 1.f;
-    if (frac > 0.f) {
-        drawGradient(window, bar.position, {bar.size.x * frac, bar.size.y}, COL_CYAN, COL_TEAL);
-        // shimmer along the fill
-        float sx = bar.position.x + std::fmod(animTime * 120.f, bar.size.x);
-        drawGradient(window, {sx, bar.position.y}, {36.f, bar.size.y},
-                     withAlpha(COL_WHITE, 0), withAlpha(COL_WHITE, 130));
-        drawGradient(window, {sx + 36.f, bar.position.y}, {20.f, bar.size.y},
-                     withAlpha(COL_WHITE, 130), withAlpha(COL_WHITE, 0));
+        // label plates (type punches through rings)
+        char ip[20];
+        ipToString(dev.ip, ip);
+        float nw = textW(fontMed, 12, dev.name);
+        float iw = textW(fontReg, 8.5, ip);
+        rrect(window, sf::FloatRect({pos.x - nw * 0.5f - 7.f, pos.y + 30.f}, {nw + 14.f, 21.f}),
+              5.f, sf::Color(12, 12, 15, 225));
+        rrect(window, sf::FloatRect({pos.x - iw * 0.5f - 6.f, pos.y + 49.f}, {iw + 12.f, 15.f}),
+              4.f, sf::Color(12, 12, 15, 210));
+        textAt(window, fontMed, 12, dev.name, COL_TXT, pos.x, pos.y + 33.f, 'c');
+        textAt(window, fontReg, 8.5, ip, COL_FAINT, pos.x, pos.y + 51.f, 'c');
     }
 
-    // buttons: dark navy, light up white on hover (game-menu style)
+    // ---------------- legend
+    float ly = my + mh - 26.f;
+    float lx = mx + 22.f;
+    struct Leg { sf::Color c; const char* t; };
+    const Leg legs[5] = {
+        {COL_SAFE, "SAFE"}, {COL_SUSP, "SUSPICIOUS"}, {COL_INF, "INFECTED"},
+        {COL_QUAR, "QUARANTINED"}, {COL_PATH, "CRITICAL ASSET"},
+    };
     for (int i = 0; i < 5; i++) {
-        const GuiButton& b = buttons[i];
-        sf::Color top, bottom, labelColor, edgeColor;
-        if (!b.enabled) {
-            top = withAlpha(COL_WHITE, 10);
-            bottom = withAlpha(COL_WHITE, 5);
-            labelColor = withAlpha(COL_TEXT_DIM, 130);
-            edgeColor = withAlpha(COL_EDGE, 90);
-        } else if (b.hover) {
-            top = COL_WHITE;
-            bottom = sf::Color(190, 205, 235);
-            labelColor = COL_INK;
-            edgeColor = COL_WHITE;
-        } else {
-            top = withAlpha(COL_CYAN, 34);
-            bottom = withAlpha(COL_TEAL, 22);
-            labelColor = COL_WHITE;
-            edgeColor = withAlpha(COL_CYAN, 130);
-        }
-        drawGradient(window, b.rect.position, b.rect.size, top, bottom);
-        sf::RectangleShape edge(b.rect.size);
-        edge.setPosition(b.rect.position);
-        edge.setFillColor(sf::Color::Transparent);
-        edge.setOutlineColor(edgeColor);
-        edge.setOutlineThickness(1.5f);
-        window.draw(edge);
-        drawTextCentered(window, fontBold, b.label, 13, labelColor,
-                         {b.rect.position.x + b.rect.size.x * 0.5f,
-                          b.rect.position.y + b.rect.size.y * 0.5f}, 1.2f);
+        sf::CircleShape d(3.2f);
+        d.setPosition({lx - 3.2f, ly + 3.f});
+        d.setFillColor(legs[i].c);
+        window.draw(d);
+        textMid(window, fontReg, 8, legs[i].t, COL_FAINT, lx + 10.f, ly + 6.f, 'l', 1.4f);
+        lx += textW(fontReg, 8, legs[i].t, 1.4f) + 36.f;
     }
-
-    // hints
-    drawText(window, fontReg,
-             "SPACE pause   1-4 speed   Q quarantine   U undo   R save report   ESC quit",
-             10, withAlpha(COL_TEXT_DIM, 200),
-             {footerRect.position.x + 28.f, footerRect.position.y + 78.f}, 1.1f);
-    drawTextRight(window, fontReg, "report -> data/report.txt", 10,
-                  withAlpha(COL_TEXT_DIM, 200),
-                  footerRect.position.x + footerRect.size.x - 28.f,
-                  footerRect.position.y + 78.f, 1.1f);
+    dashedLine(window, {lx, ly + 5.6f}, {lx + 22.f, ly + 5.6f}, 2.f, COL_PATH, 6.f, 5.f, 0.f);
+    textMid(window, fontReg, 8, "DIJKSTRA", COL_FAINT, lx + 30.f, ly + 6.f, 'l', 1.4f);
 }
 
-// Banner toasts: scale-in then fade (like the game's level-up banner). O(1)
+void Gui::drawFeed(sf::RenderWindow& window) {
+    panel(window, feedRect);
+    const float fx = feedRect.position.x, fy = feedRect.position.y;
+    const float fw = feedRect.size.x;
+
+    textAt(window, fontDispMed, 15, "Threat feed", COL_TXT, fx + 20.f, fy + 16.f, 'l');
+    char meta[40];
+    std::snprintf(meta, sizeof(meta), "%d ALERTS", stats.alertCount);
+    textAt(window, fontReg, 8.5, meta, COL_FAINT, fx + fw - 20.f, fy + 18.f, 'r', 1.6f);
+    textAt(window, fontReg, 8.5, "MIN-HEAP", COL_FAINT, fx + fw - 20.f, fy + 34.f, 'r', 1.6f);
+
+    // ---- top threats (priority queue head)
+    textAt(window, fontReg, 8, "TOP THREATS", COL_FAINT, fx + 20.f, fy + 56.f, 'l', 2.2f);
+    for (int i = 0; i < priorityCount; i++) {
+        float ry = fy + 72.f + i * 26.f;
+        char rank[8];
+        std::snprintf(rank, sizeof(rank), "#%d", i + 1);
+        chip(window, fontMed, fx + 20.f, ry, rank,
+             mix(COL_ACC, COL_TXT, 0.35f), withA(COL_ACC, 26), withA(COL_ACC, 80), 8.f, 6.f);
+        const Alert& a = priorityTop[i];
+        const char* who = (a.targetNode >= 0 && a.targetNode < graph->nodeCount())
+                          ? graph->node(a.targetNode).name : "external";
+        textMid(window, fontMed, 11, who, COL_TXT, fx + 70.f, ry + 10.f, 'l');
+        chip(window, fontMed, fx + fw - 20.f, ry + 1.f, sevName(a.severity),
+             mix(sevColor(a.severity), COL_TXT, 0.3f),
+             withA(sevColor(a.severity), 26), withA(sevColor(a.severity), 100), 8.f, 7.f, false);
+    }
+
+    thickLine(window, {fx + 20.f, fy + 158.f}, {fx + fw - 20.f, fy + 158.f}, 1.f, COL_LINE);
+
+    // ---- recent alerts (chronological, newest at the bottom, slide-in)
+    const int VIS = 5;
+    int start = (feedCount > VIS) ? feedCount - VIS : 0;
+    for (int row = 0; row < VIS; row++) {
+        int idx = start + row;
+        if (idx >= feedCount) continue;
+        float ry = fy + 166.f + row * 52.f;
+        feedRow[idx] = sf::FloatRect({fx + 12.f, ry}, {fw - 24.f, 48.f});
+
+        const Alert& a = feed[idx];
+        float age = feedAnim[idx];
+        float slide = 16.f * (1.f - easeOutCubic(age / 0.45f));
+        unsigned alpha = static_cast<unsigned>(255.f * smooth01(clampf(age / 0.3f, 0.f, 1.f)));
+        sf::Color cTxt = withA(COL_TXT, alpha);
+        sf::Color cFnt = withA(COL_FAINT, alpha);
+
+        bool fresh = (idx == feedCount - 1) && age < 9.f;
+        if (fresh) {
+            rrect(window, feedRow[idx], 8.f, mix(sevColor(a.severity), COL_PANEL, 0.9f),
+                  withA(sevColor(a.severity), 70), 1.f);
+        }
+
+        float cx0 = fx + 22.f + slide;
+        char tstr[8];
+        mmss(a.time, tstr, sizeof(tstr));
+        textAt(window, fontReg, 9, tstr, cFnt, cx0, ry + 6.f, 'l', 1.2f);
+
+        // severity dot
+        sf::CircleShape sd(3.f);
+        sd.setPosition({cx0 - 12.f, ry + 11.f});
+        sd.setFillColor(withA(sevColor(a.severity), alpha));
+        window.draw(sd);
+
+        textAt(window, fontMed, 11, alertTypeName(a.type), cTxt, cx0, ry + 19.f, 'l', 1.1f);
+
+        char src[20], line[64];
+        ipToString(a.srcIP, src);
+        const char* who = (a.targetNode >= 0 && a.targetNode < graph->nodeCount())
+                          ? graph->node(a.targetNode).name : "external";
+        std::snprintf(line, sizeof(line), "%s -> %s", src, who);
+        textAt(window, fontReg, 8.5, line, cFnt, cx0, ry + 35.f, 'l');
+
+        chip(window, fontMed, fx + fw - 22.f, ry + 16.f, sevName(a.severity),
+             withA(mix(sevColor(a.severity), COL_TXT, 0.3f), alpha),
+             withA(sevColor(a.severity), 26), withA(sevColor(a.severity), 100), 8.f, 7.f, false);
+        if (fresh) {
+            chip(window, fontMed, fx + fw - 22.f - 78.f, ry + 16.f, "NEW",
+                 withA(COL_INF, alpha), withA(COL_INF, 22), withA(COL_INF, 90), 8.f, 6.f, false);
+        }
+        if (row + 1 < VIS && idx + 1 < feedCount)
+            thickLine(window, {fx + 22.f, ry + 50.f}, {fx + fw - 22.f, ry + 50.f},
+                      1.f, withA(COL_LINE, alpha));
+    }
+    if (feedCount == 0) {
+        textAt(window, fontReg, 10, "Waiting for the capture stream...",
+               COL_FAINT, fx + fw * 0.5f, fy + 240.f, 'c', 1.2f);
+    }
+}
+
+void Gui::drawInspector(sf::RenderWindow& window) {
+    panel(window, inspectRect);
+    const float ix = inspectRect.position.x, iy = inspectRect.position.y;
+    const float iw = inspectRect.size.x, ih = inspectRect.size.y;
+
+    textAt(window, fontDispMed, 13, "Impact assessment", COL_TXT, ix + 20.f, iy + 14.f, 'l');
+    if (hasAnalysis && analysisIncident)
+        textAt(window, fontReg, 8.5, "ACTIVE INCIDENT", COL_INF, ix + iw - 20.f, iy + 17.f, 'r', 1.8f);
+    else if (hasAnalysis)
+        textAt(window, fontReg, 8.5, "READ-ONLY", COL_FAINT, ix + iw - 20.f, iy + 17.f, 'r', 1.8f);
+    else
+        textAt(window, fontReg, 8.5, "NO SELECTION", COL_FAINT, ix + iw - 20.f, iy + 17.f, 'r', 1.8f);
+
+    if (!hasAnalysis || analysis.source < 0) {
+        textAt(window, fontReg, 10, "Select a device on the map to run BFS blast",
+               COL_FAINT, ix + 20.f, iy + 74.f, 'l', 0.9f);
+        textAt(window, fontReg, 10, "radius, Dijkstra cheapest-path and DFS reach.",
+               COL_FAINT, ix + 20.f, iy + 92.f, 'l', 0.9f);
+        return;
+    }
+
+    const DeviceInfo& dev = graph->node(analysis.source);
+    float pop = easeOutBack(clampf(analysisAnim, 0.f, 1.f));
+
+    // title row: name + status badge + CRIT chip
+    textAt(window, fontDispMed, 17, dev.name, COL_TXT, ix + 20.f, iy + 42.f - (1.f - pop) * 6.f, 'l');
+    float nx = ix + 20.f + textW(fontDispMed, 17, dev.name) + 12.f;
+    float scw = chip(window, fontMed, nx, iy + 45.f, statusName(dev.status),
+                     mix(statusColor(dev.status), COL_TXT, 0.25f),
+                     withA(statusColor(dev.status), 26), withA(statusColor(dev.status), 100), 8.f, 7.f);
+    if (dev.critical)
+        chip(window, fontMed, nx + scw + 8.f, iy + 45.f, "CRIT",
+             COL_PATH, withA(COL_PATH, 26), withA(COL_PATH, 110), 8.f, 7.f);
+
+    // leader rows
+    char v1[24], v2[28], v3[12];
+    std::snprintf(v1, sizeof(v1), "%d NODES", analysis.reachCount);
+    std::snprintf(v2, sizeof(v2), "%d / %d HOPS", analysis.pathCost, analysis.pathLen > 0 ? analysis.pathLen - 1 : 0);
+    std::snprintf(v3, sizeof(v3), "%s", analysis.criticalReachable ? "YES" : "NO");
+
+    float right = ix + iw - 20.f;
+    leaderRow(window, fontReg, ix + 20.f, right, iy + 82.f,
+              "BLAST RADIUS", "BFS", v1,
+              analysisIncident ? COL_INF : COL_ACC);
+    leaderRow(window, fontReg, ix + 20.f, right, iy + 106.f,
+              "PATH COST", "DIJKSTRA", v2, COL_PATH);
+    leaderRow(window, fontReg, ix + 20.f, right, iy + 130.f,
+              "CRITICAL REACHABLE", "", v3,
+              analysis.criticalReachable ? COL_SUSP : COL_SAFE);
+
+    // reach bar (animated + shimmer)
+    float frac = (graph->nodeCount() > 1)
+                 ? static_cast<float>(analysis.reachCount) / (graph->nodeCount() - 1) : 0.f;
+    float target = clampf(frac, 0.f, 1.f);
+    float shown = easeOutCubic(clampf(analysisAnim * 1.4f, 0.f, 1.f)) * target;
+    rrect(window, sf::FloatRect({ix + 20.f, iy + ih - 22.f}, {iw - 40.f, 3.f}), 1.5f, COL_LINE);
+    if (shown > 0.01f) {
+        sf::Color barCol = analysisIncident ? COL_INF : COL_ACC;
+        rrect(window, sf::FloatRect({ix + 20.f, iy + ih - 22.f}, {(iw - 40.f) * shown, 3.f}),
+              1.5f, barCol);
+        float sx = ix + 20.f + std::fmod(animTime * 120.f, (iw - 40.f) * shown + 60.f) - 30.f;
+        rrect(window, sf::FloatRect({sx, iy + ih - 22.f}, {22.f, 3.f}), 1.5f,
+              withA(COL_TXT, 70));
+    }
+}
+
+void Gui::drawFooter(sf::RenderWindow& window) {
+    thickLine(window, {24.f, 764.5f}, {LOGICAL_W - 24.f, 764.5f}, 1.f, COL_LINE);
+
+    // live status counters (numbers roll toward the real values)
+    struct SDef { float x; sf::Color c; const char* label; };
+    const SDef sdef[4] = {
+        {36.f,  COL_SAFE, "SAFE"},
+        {148.f, COL_SUSP, "SUSPICIOUS"},
+        {272.f, COL_INF,  "INFECTED"},
+        {396.f, COL_QUAR, "QUARANTINED"},
+    };
+    for (int i = 0; i < 4; i++) {
+        int val = static_cast<int>(statRoll[i] + 0.5f);
+        sf::Color nc = (i == 2 && val > 0) ? COL_INF : COL_TXT;
+        char n[8];
+        std::snprintf(n, sizeof(n), "%d", val);
+        textAt(window, fontDisp, 26, n, nc, sdef[i].x, 784.f, 'l');
+        sf::CircleShape d(3.2f);
+        d.setPosition({sdef[i].x + 1.f, 828.f});
+        d.setFillColor(sdef[i].c);
+        window.draw(d);
+        textMid(window, fontReg, 8, sdef[i].label, COL_FAINT, sdef[i].x + 12.f, 831.f, 'l', 1.6f);
+    }
+
+    // capture progress + shimmer
+    textAt(window, fontReg, 8, "CAPTURE", COL_FAINT, 520.f, 786.f, 'l', 2.2f);
+    char cap[32];
+    std::snprintf(cap, sizeof(cap), "%d / %d", stats.logsDone, stats.logsTotal);
+    textAt(window, fontMed, 12, cap, COL_TXT, 520.f, 800.f, 'l', 1.f);
+    float bw = 150.f;
+    rrect(window, sf::FloatRect({520.f, 824.f}, {bw, 2.5f}), 1.25f, COL_LINE);
+    float fill = clampf(statRoll[4], 0.f, 1.f);
+    if (fill > 0.01f) {
+        rrect(window, sf::FloatRect({520.f, 824.f}, {bw * fill, 2.5f}), 1.25f, COL_ACC);
+        float sx = 520.f + std::fmod(animTime * 110.f, bw * fill + 50.f) - 25.f;
+        rrect(window, sf::FloatRect({sx, 824.f}, {18.f, 2.5f}), 1.25f, withA(COL_TXT, 80));
+    }
+
+    // blacklist size (small, honest data)
+    char bl[32];
+    std::snprintf(bl, sizeof(bl), "BLACKLIST %d", stats.blacklistCount);
+    textAt(window, fontReg, 8, bl, COL_FAINT, 700.f, 786.f, 'l', 1.8f);
+    textAt(window, fontReg, 8, "4 RULES ACTIVE", COL_FAINT, 700.f, 802.f, 'l', 1.8f);
+
+    // buttons with real anatomy
+    for (int i = 0; i < 4; i++) {
+        GuiButton& b = buttons[i];
+        if (b.action == 0)
+            std::snprintf(b.label, sizeof(b.label), "%s", stats.paused ? "RESUME" : "PAUSE");
+        b.enabled = (b.action != 2) || (selectedNode >= 0);
+        if (b.action == 3) b.enabled = stats.undoAvailable;
+
+        sf::FloatRect r = b.rect;
+        sf::Color fill, border, labelCol;
+        const char* key = "";
+        switch (b.action) {
+            case 0: key = "SPC"; break;
+            case 2: key = "Q";   break;
+            case 3: key = "U";   break;
+            default: key = "R";  break;
+        }
+        if (b.action == 4) {
+            // primary button (light fill)
+            fill = b.hover ? COL_TXT : mix(COL_TXT, COL_PANEL, 0.06f);
+            border = COL_TXT;
+            labelCol = COL_INK;
+        } else if (!b.enabled) {
+            fill = COL_PANEL;
+            border = COL_LINE;
+            labelCol = COL_FAINT;
+        } else if (b.hover) {
+            fill = COL_PANEL2;
+            border = mix(COL_LINE2, COL_TXT, 0.18f);
+            labelCol = COL_TXT;
+        } else {
+            fill = COL_PANEL2;
+            border = COL_LINE;
+            labelCol = mix(COL_TXT, COL_PANEL, 0.12f);
+        }
+        rrect(window, r, 8.f, fill, border, 1.f);
+        if (b.hover && b.enabled) {
+            // top-edge highlight on hover (lit border)
+            thickLine(window, {r.position.x + 8.f, r.position.y + 1.f},
+                      {r.position.x + r.size.x - 8.f, r.position.y + 1.f},
+                      1.f, withA(COL_TXT, 46));
+        }
+
+        // label + kbd chip, both centered as a group
+        float tw = textW(fontMed, 11, b.label, 1.1f);
+        float kw = textW(fontReg, 8, key, 1.f) + 12.f;
+        float total = tw + 8.f + kw;
+        float lx = r.position.x + (r.size.x - total) * 0.5f;
+        float midY = r.position.y + r.size.y * 0.5f;
+        textMid(window, fontMed, 11, b.label, labelCol, lx, midY, 'l', 1.1f);
+        sf::Color kbg = (b.action == 4) ? withA(COL_INK, 30) : COL_PANEL;
+        sf::Color kbd = (b.action == 4) ? withA(COL_INK, 60) : COL_LINE2;
+        sf::Color kfg = (b.action == 4) ? mix(COL_INK, COL_TXT, 0.35f)
+                       : (b.enabled ? COL_DIM : COL_FAINT);
+        chip(window, fontReg, lx + tw + 8.f, midY - 9.5f, key, kfg, kbg, kbd, 8.f, 6.f);
+    }
+
+    textAt(window, fontReg, 8, "1-4 speed    Q quarantine    U undo    R report    ESC quit",
+           COL_FAINT, 1564.f, 862.f, 'r', 1.4f);
+}
+
 void Gui::drawToasts(sf::RenderWindow& window) {
+    if (toastCount == 0) return;
+    const float mx = mapRect.position.x;
+    float baseY = mapRect.position.y + mapRect.size.y - 66.f;
+
     for (int i = 0; i < toastCount; i++) {
         const GuiToast& t = toasts[i];
-        float alpha = 1.f;
-        if (t.age > 3.0f) alpha = (3.6f - t.age) / 0.6f;
-        if (alpha < 0.f) alpha = 0.f;
+        if (t.text[0] == '\0') continue;
+        float t01 = clampf(t.age / 0.5f, 0.f, 1.f);
+        float slide = 26.f * (1.f - easeOutCubic(t01));
+        float fade = (t.age > 5.4f) ? clampf((6.f - t.age) / 0.6f, 0.f, 1.f) : 1.f;
+        unsigned a = static_cast<unsigned>(255.f * fade * smooth01(t01));
 
-        float scale = 0.7f + 0.3f * easeOut(t.age * 4.f);
-        if (t.age > 3.0f) scale = 1.f;                     // no shrink on fade-out
+        float w = textW(fontMed, 10.5, t.text, 1.02f) + 46.f;
+        float y = baseY - (toastCount - 1 - i) * 42.f;
+        float x = mx + 22.f - slide;
 
-        float w = (30.f + std::strlen(t.text) * 8.0f) * scale;
-        float h = 44.f * scale;
-        float y = mapRect.position.y + mapRect.size.y - 86.f - i * 58.f;
-        float cx = mapRect.position.x + 22.f + w * 0.5f;
-        sf::FloatRect box({cx - w * 0.5f, y}, {w, h});
-
-        drawGradient(window, box.position, box.size,
-                     withAlpha(COL_PANEL_HI, static_cast<unsigned>(235 * alpha)),
-                     withAlpha(COL_PANEL, static_cast<unsigned>(235 * alpha)));
-        sf::RectangleShape edge(box.size);
-        edge.setPosition(box.position);
-        edge.setFillColor(sf::Color::Transparent);
-        edge.setOutlineColor(withAlpha(COL_CYAN, static_cast<unsigned>(200 * alpha)));
-        edge.setOutlineThickness(2.f);
-        window.draw(edge);
-        drawThickLine(window, {box.position.x + 3.f, box.position.y + 6.f},
-                             {box.position.x + 3.f, box.position.y + box.size.y - 6.f},
-                      4.f, withAlpha(COL_CYAN, static_cast<unsigned>(230 * alpha)));
-        drawText(window, fontBold, t.text, static_cast<unsigned>(12 * scale),
-                 withAlpha(COL_WHITE, static_cast<unsigned>(235 * alpha)),
-                 {box.position.x + 16.f, box.position.y + box.size.y * 0.5f - 8.f * scale});
+        rrect(window, sf::FloatRect({x, y}, {w, 32.f}), 8.f,
+              sf::Color(21, 21, 26, static_cast<std::uint8_t>(235 * fade)),
+              withA(COL_LINE2, static_cast<unsigned>(220 * fade)), 1.f);
+        rrect(window, sf::FloatRect({x + 6.f, y + 8.f}, {3.f, 16.f}), 1.5f,
+              withA(COL_ACC, a));
+        textMid(window, fontMed, 10.5, t.text, withA(COL_TXT, a), x + 20.f, y + 16.f, 'l', 1.02f);
     }
 }
