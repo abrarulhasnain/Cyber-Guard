@@ -12,9 +12,9 @@ were replaced for the CyberGuard project. The footer "Design: 8B" credit is reta
 
 | Image | Origin |
 |---|---|
-| `assets/img/hero.jpg`, `feature-console.jpg`, `studio.jpg`, `w1–w8`, `m1–m4`, `expertise.jpg` | Free stock photography from **StockCake** (free for commercial and personal use), found via image search; cropped and sharpened for each slot |
+| stage & card imagery | Free photography from **Pexels** and **Unsplash** (free licenses), loaded from their CDNs at full resolution; plus earlier local crops in `assets/img/` |
 | `assets/img/qasim-portrait.jpg` | Team photograph of Muhammad Ahmad Qasim (provided by the team), processed to black and white |
-| `assets/img/crew-1.jpg`, `crew-2.jpg`, `crew-3.jpg` | Temporary black-and-white portfolio portraits from **Pexels** (free license) — replaced with real team photographs when provided |
+| `assets/img/crew-1.jpg` (Manahil Waheed), `crew-2.jpg` (Abrar ul Hasnain), `crew-3.jpg` (Faryal Nawaz) | Team photographs provided by the team, processed to black and white (portfolio treatment) |
 
 The template's original Unsplash photographs are **not** used in this build. Team portraits are black and white
 ("portfolio" treatment); all other imagery is full colour.
