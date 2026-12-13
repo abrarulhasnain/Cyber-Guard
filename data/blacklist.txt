@@ -1,0 +1,8 @@
+# CyberGuard blacklist - known hostile addresses
+# Format:
+#   a.b.c.d      = exact address match
+#   a.b.c.0/24   = whole /24 subnet (only /24 is supported)
+# Lines starting with '#' and blank lines are ignored.
+45.33.12.7
+91.214.6.77
+185.220.101.0/24
