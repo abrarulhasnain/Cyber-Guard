@@ -86,6 +86,13 @@ docs/               viva preparation notes (architecture walkthrough + Q&A)
 assets/fonts/       JetBrains Mono (OFL, see LICENSE-JetBrainsMono.txt)
 ```
 
+## Showcase site
+
+The `docs/` folder is a static one-page site for the project (design adapted from the MIT-licensed
+[Sillage template by 8B](https://8b.com/templates/sillage/), content and photography replaced).
+GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / `docs`** — the site then lives at
+`https://raoqasim404.github.io/Cyber-Guard/`.
+
 ## Tests
 
 ```powershell
