@@ -642,6 +642,15 @@ html { --ease-power1-inout: linear(0, 0.0019 3.1%, 0.0077 6.2%, 0.0173 9.3%, 0.0
 }
 }
 </style>
+<style data-8b-part="polish">
+/* image reveal: blur-fade so photos never pop in raw */
+html.js-reveal img:not(.is-ready) { opacity: 0; filter: blur(16px); transform: scale(1.015); }
+html.js-reveal img { transition: opacity .8s ease, filter .8s ease, transform .8s ease; }
+@media (prefers-reduced-motion: reduce) {
+  html.js-reveal img:not(.is-ready) { opacity: 1; filter: none; transform: none; }
+  html.js-reveal img { transition: none; }
+}
+</style>
 </head>
 <body class="m-text">
 <!-- navigation: top bar: wordmark, two groups of section links; phone menu overlay with email and phone -->
@@ -695,10 +704,10 @@ html { --ease-power1-inout: linear(0, 0.0019 3.1%, 0.0077 6.2%, 0.0173 9.3%, 0.0
   <figure class="hero__media">
     <div class="hero__media-in"><div class="hero__push">
       <div class="hero__drift">
-        <img src="assets/img/hero.jpg" width="1344" height="768" alt="A network defense operations center at night, operators at glowing screens" fetchpriority="high">
+        <img src="https://images.unsplash.com/photo-1741699961109-6187043704dd?auto=format&amp;fit=crop&amp;w=2000&amp;q=80" width="2000" height="1333" alt="Streaks of blue and orange light trails crossing the night" fetchpriority="high">
       </div>
     </div></div>
-    <figcaption class="hero__caption m-text-3">CyberGuard — live capture, defense console</figcaption>
+    <figcaption class="hero__caption m-text-3">CyberGuard — the network, in motion</figcaption>
   </figure>
 </section>
 
@@ -785,7 +794,7 @@ html { --ease-power1-inout: linear(0, 0.0019 3.1%, 0.0077 6.2%, 0.0173 9.3%, 0.0
     <div class="feature__frame"><img class="feature__img" src="assets/img/feature-console.jpg" width="1440" height="768" alt="Operators around a circular command terminal with holographic displays" loading="lazy"></div>
     <div class="feature__copy">
       <p class="feature__tags m-text-3">Console · Detection · Response</p>
-      <div class="feature__titlebox"><h2 class="feature__title m-text-4" style="--len:11">The Console</h2></div>
+      <div class="feature__titlebox"><h2 class="feature__title m-text-4" style="--len:13">The Console</h2></div>
       <p class="feature__client m-text-5">CyberGuard — a real-time defense console told in one live capture</p>
       <ul class="feature__credits m-text-3" data-8b-items>
         <li>Detection, analysis and response in one process</li>
@@ -1215,6 +1224,21 @@ if (open) open.hidePopover();
 
 if (live) document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(settled))); else settled();
 });
+})();
+</script>
+<script data-8b-part="polish">
+(() => {
+  const root = document.documentElement;
+  root.classList.add('js-reveal');
+  const reveal = img => img.classList.add('is-ready');
+  const scan = () => document.querySelectorAll('img:not(.is-ready)').forEach(img => {
+    if (img.complete && img.naturalWidth > 0) reveal(img);
+    else img.addEventListener('load', () => reveal(img), { once: true });
+    img.addEventListener('error', () => reveal(img), { once: true });
+  });
+  scan();
+  new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+  addEventListener('load', scan);
 })();
 </script>
 </body>
