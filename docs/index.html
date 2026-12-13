@@ -650,6 +650,20 @@ html.js-reveal img { transition: opacity .8s ease, filter .8s ease, transform .8
   html.js-reveal img:not(.is-ready) { opacity: 1; filter: none; transform: none; }
   html.js-reveal img { transition: none; }
 }
+
+/* data-8b-part="polish": lead-centred team arrangement (team request):
+   Muhammad Ahmad Qasim prominent at centre, the others arranged around him.
+   Grid placement only - DOM order untouched, so the template's crew-deal
+   scroll animation (offsets scale with --crew-p, zero at rest) is preserved. */
+@media (min-width: 861px) {
+  #crew .crew__grid { grid-template-columns: 1fr 1.32fr 1fr; align-items: start; }
+  #crew .crew__card:nth-child(1) { grid-column: 2; grid-row: 1 / span 2; }
+  #crew .crew__card:nth-child(2) { grid-column: 1; grid-row: 1 / span 2; }
+  #crew .crew__card:nth-child(3) { grid-column: 3; grid-row: 1; }
+  #crew .crew__card:nth-child(4) { grid-column: 3; grid-row: 2; }
+  #crew .crew__card:nth-child(1) .crew__photo { aspect-ratio: 3 / 4; }
+  #crew .crew__card:nth-child(2) .crew__photo { aspect-ratio: 3 / 4; }
+}
 </style>
 </head>
 <body class="m-text">
@@ -745,7 +759,7 @@ html.js-reveal img { transition: opacity .8s ease, filter .8s ease, transform .8
   </div>
   <ul class="works__grid" data-8b-items data-8b-fixed="8">
     <li class="works__card" data-tags="campaign">
-      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w1-rules.jpg" width="800" height="1000" alt="Dark command centre with a wall of glowing threat dashboards" loading="lazy"></div></div>
+      <div class="works__plate" data-8b-box="works-plate"><span class="works__echo" aria-hidden="true" data-8b-copies="1"></span><div class="works__frame"><img src="assets/img/w1-rules.jpg" width="800" height="1000" alt="Operator at a desk surrounded by monitors showing colourful network maps" loading="lazy"></div></div>
       <p class="m-text-3">Detect</p>
       <h3 class="m-text-5">Rules engine — four detectors</h3>
     </li>
