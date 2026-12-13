@@ -657,16 +657,16 @@ html.js-reveal img { transition: opacity .8s ease, filter .8s ease, transform .8
    scroll animation (offsets scale with --crew-p, zero at rest) is preserved. */
 @media (min-width: 861px) {
   #crew .crew__grid { grid-template-columns: 1fr 1.3fr 1fr; align-items: start; }
-  /* row 2: Manahil | LEAD | Faryal - satellites around the lead */
-  #crew .crew__card:nth-child(1) { grid-column: 2; grid-row: 2; }
+  /* row 2: Manahil | Abrar | Faryal - centre seat and flanks (seats per team) */
+  #crew .crew__card:nth-child(2) { grid-column: 2; grid-row: 2; }
   #crew .crew__card:nth-child(3) { grid-column: 1; grid-row: 2; }
   #crew .crew__card:nth-child(4) { grid-column: 3; grid-row: 2; }
-  /* row 1: Abrar centred above the lead, at satellite width */
-  #crew .crew__card:nth-child(2) { grid-column: 2; grid-row: 1; justify-self: center; width: 76.92%; }
+  /* row 1: Qasim centred above, at satellite width */
+  #crew .crew__card:nth-child(1) { grid-column: 2; grid-row: 1; justify-self: center; width: 76.92%; }
   /* equal photo heights across the row so every caption lands on one line:
-     flanks 13/8 x 1fr = lead 5/4 x 1.3fr = 1.625fr */
-  #crew .crew__card:nth-child(1) .crew__photo { aspect-ratio: 4 / 5; }
-  #crew .crew__card:nth-child(2) .crew__photo,
+     flanks 13/8 x 1fr = centre 5/4 x 1.3fr = 1.625fr */
+  #crew .crew__card:nth-child(2) .crew__photo { aspect-ratio: 4 / 5; }
+  #crew .crew__card:nth-child(1) .crew__photo,
   #crew .crew__card:nth-child(3) .crew__photo,
   #crew .crew__card:nth-child(4) .crew__photo { aspect-ratio: 8 / 13; }
 }
@@ -892,7 +892,7 @@ html.js-reveal img { transition: opacity .8s ease, filter .8s ease, transform .8
   </div>
   <ol class="method__track" data-8b-items data-8b-box="method-track@section">
     <li class="method__frame">
-      <figure class="method__photo"><img src="assets/img/m1-capture.jpg" width="1280" height="720" alt="A lone figure studying a wall-sized network map in a dark room" loading="lazy"></figure>
+      <figure class="method__photo"><img src="assets/img/m1-capture.jpg" width="1280" height="720" alt="A seated operator dissolving into a spray of data toward a wall of screens" loading="lazy"></figure>
       <div class="method__text">
         <p class="method__step m-text-4">1</p>
         <h3 class="m-text-5">Capture</h3>
