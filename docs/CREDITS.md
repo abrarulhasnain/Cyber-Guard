@@ -15,6 +15,7 @@ were replaced for the CyberGuard project. The footer "Design: 8B" credit is reta
 | stage & card imagery | Free photography from **Pexels** and **Unsplash** (free licenses), loaded from their CDNs at full resolution; plus earlier local crops in `assets/img/` |
 | `assets/img/qasim-portrait.jpg` | Team photograph of Muhammad Ahmad Qasim (provided by the team), processed to black and white |
 | `assets/img/crew-1.jpg` (Manahil Waheed), `crew-2.jpg` (Abrar ul Hasnain), `crew-3.jpg` (Faryal Nawaz) | Team photographs provided by the team, processed to black and white (portfolio treatment) |
+| "Under the hood" card art (`w1-rules`, `w3-capture`, `w4-quarantine`, `w5-console`, `w6-blast`, `w7-report`, `w8-path`) and `expertise.jpg` | Artwork selected and provided by the team, cropped to the card frames; third-party marks removed |
 
 The template's original Unsplash photographs are **not** used in this build. Team portraits are black and white
 ("portfolio" treatment); all other imagery is full colour.
