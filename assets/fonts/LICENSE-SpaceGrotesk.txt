@@ -1,0 +1,4 @@
+Space Grotesk (SpaceGrotesk-Bold.ttf, SpaceGrotesk-Medium.ttf)
+Copyright 2020 The Space Grotesk Project Authors
+Licensed under the SIL Open Font License 1.1 - https://openfontlicense.org
+Converted from woff2 to ttf for bundling. Used as the display face of the console GUI.
