@@ -43,11 +43,11 @@ If your SFML lives somewhere else:
 .\build.ps1 -Sfml "D:\libs\SFML-3.0.0"
 ```
 
-Then run **from the repository root** (the app reads `data/` and `assets/` with
-relative paths):
+Then launch the app with the included runner (it adds the MSYS2 DLL directory
+to `PATH` and runs from the repository root so `data/` and `assets/` resolve):
 
 ```powershell
-.\CyberGuard.exe
+.\run.cmd
 ```
 
 ## Controls
@@ -92,12 +92,7 @@ docs/               viva preparation notes (architecture walkthrough + Q&A)
 assets/fonts/       JetBrains Mono (OFL, see LICENSE-JetBrainsMono.txt)
 ```
 
-## Showcase site
 
-The `docs/` folder is a static one-page site for the project (design adapted from the MIT-licensed
-[Sillage template by 8B](https://8b.com/templates/sillage/), content and photography replaced).
-GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / `docs`** — the site then lives at
-`https://raoqasim404.github.io/Cyber-Guard/`.
 
 ## Tests
 

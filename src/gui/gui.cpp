@@ -504,6 +504,21 @@ bool Gui::init(const Graph* network) {
 // BFS-depth columns, rows at 128px pitch - reproduces the approved map layout
 // for the demo network and stays correct for any graph. Time: O(V + E)
 void Gui::computeLayout() {
+    const float margin = 24.f;
+    const float gap = 16.f;
+    const float contentTop = 108.f;
+    const float contentBottom = 744.f;
+    const float contentHeight = contentBottom - contentTop;
+    const float sidebarWidth = 536.f;
+    const float mapWidth = LOGICAL_W - margin * 2.f - gap - sidebarWidth;
+    const float feedHeight = 426.f;
+
+    mapRect = sf::FloatRect({margin, contentTop}, {mapWidth, contentHeight});
+    feedRect = sf::FloatRect({margin + mapWidth + gap, contentTop},
+                             {sidebarWidth, feedHeight});
+    inspectRect = sf::FloatRect({margin + mapWidth + gap, contentTop + feedHeight + gap},
+                                {sidebarWidth, contentHeight - feedHeight - gap});
+
     const int n = graph ? graph->nodeCount() : 0;
     for (int i = 0; i < MAX_NODES; i++) {
         nodePos[i] = {mapRect.position.x + mapRect.size.x * 0.5f,
