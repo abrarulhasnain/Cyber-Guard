@@ -8,7 +8,13 @@ cheapest path to the critical asset).
 
 Everything from the data structures upward is hand written for this course:
 no STL containers, no third-party engine code. The only external library is SFML
-(window + drawing) and one bundled typeface (JetBrains Mono, OFL license).
+(window + drawing) and two bundled typefaces (JetBrains Mono + Space Grotesk, OFL licenses).
+
+---
+
+> **Repo layout:** this repository holds the C++/SFML project only.
+> The showcase website lives in [raoqasim404/Vintage_](https://github.com/raoqasim404/Vintage_)
+> and is deployed on Vercel.
 
 ---
 
@@ -85,6 +91,13 @@ tests/              unit tests for the data structures and each module
 docs/               viva preparation notes (architecture walkthrough + Q&A)
 assets/fonts/       JetBrains Mono (OFL, see LICENSE-JetBrainsMono.txt)
 ```
+
+## Showcase site
+
+The `docs/` folder is a static one-page site for the project (design adapted from the MIT-licensed
+[Sillage template by 8B](https://8b.com/templates/sillage/), content and photography replaced).
+GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / `docs`** — the site then lives at
+`https://raoqasim404.github.io/Cyber-Guard/`.
 
 ## Tests
 
