@@ -1,0 +1,6 @@
+# case: exact blacklist + /24 subnet rules -> BLACKLIST CRITICAL, SUBNET HIGH
+# replay: copy this file over data/logs.txt (keep data/blacklist.txt as is)
+20 45.33.12.7 192.168.1.1 22 120
+22 45.33.12.7 192.168.1.1 80 240
+30 185.220.101.50 192.168.1.101 445 640
+33 185.220.101.51 192.168.1.102 445 512
