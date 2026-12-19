@@ -1,7 +1,7 @@
 # CyberGuard test suites
 
 Four standalone test programs — one per milestone. They do not need SFML:
-every suite compiles with plain `g++` and the `src/` headers.
+every suite compiles with plain `g++` and the `modules/` headers.
 
 Run them from the repository root (some suites read `data/network.txt`).
 
@@ -9,19 +9,19 @@ Run them from the repository root (some suites read `data/network.txt`).
 
 ```powershell
 # M1 - core data structures (Queue, Stack, MinHeap)
-g++ -std=c++17 -Wall -Isrc tests\test_m1.cpp -o tests\test_m1.exe
+g++ -std=c++17 -Wall -Imodules tests\test_m1.cpp -o tests\test_m1.exe
 .\tests\test_m1.exe
 
 # M2 - BST, AVLTree, Detector
-g++ -std=c++17 -Wall -Isrc tests\test_m2.cpp src\detection\detector.cpp -o tests\test_m2.exe
+g++ -std=c++17 -Wall -Imodules tests\test_m2.cpp modules\detection\detector.cpp -o tests\test_m2.exe
 .\tests\test_m2.exe
 
 # M2 - file loaders (loadLogs, loadBlacklist)
-g++ -std=c++17 -Wall -Isrc tests\test_m2_loader.cpp src\io\log_loader.cpp -o tests\test_m2_loader.exe
+g++ -std=c++17 -Wall -Imodules tests\test_m2_loader.cpp modules\io\log_loader.cpp -o tests\test_m2_loader.exe
 .\tests\test_m2_loader.exe
 
 # M3 - Graph, BFS/DFS/Dijkstra, quarantine/undo, network loader
-g++ -std=c++17 -Wall -Isrc tests\test_m3.cpp src\analysis\analysis.cpp src\io\network_loader.cpp -o tests\test_m3.exe
+g++ -std=c++17 -Wall -Imodules tests\test_m3.cpp modules\analysis\analysis.cpp modules\io\network_loader.cpp -o tests\test_m3.exe
 .\tests\test_m3.exe
 ```
 
